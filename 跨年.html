@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 星空之约 - 跨年沉浸式体验</title>
+    <style>
+        :root {
+            --accent-color: #00f2ff;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body, html {
+            margin: 0; padding: 0;
+            width: 100%; height: 100%;
+            background: #00050a;
+            color: white;
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+        }
+
+        /* 画布层叠 */
+        canvas { position: absolute; top: 0; left: 0; }
+        #bgCanvas { z-index: 1; }
+        #fireworksCanvas { z-index: 2; }
+
+        /* 核心UI */
+        .interface {
+            position: relative;
+            z-index: 10;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .main-card {
+            background: var(--glass);
+            backdrop-filter: blur(20px);
+            padding: 3rem;
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.2);
+            text-align: center;
+            pointer-events: auto;
+            box-shadow: 0 0 50px rgba(0, 242, 255, 0.2);
+        }
+
+        h1 {
+            font-size: 4rem;
+            margin: 0;
+            background: linear-gradient(to right, #fff, var(--accent-color));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+
+            letter-spacing: 5px;
+        }
+
+        #timer {
+            font-family: 'Courier New', monospace;
+            font-size: 3.5rem;
+            color: var(--accent-color);
+            margin: 20px 0;
+            text-shadow: 0 0 20px var(--accent-color);
+        }
+
+        /* 交互组件 */
+        .controls {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            pointer-events: auto;
+        }
+
+        .btn {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid white;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: 0.3s;
+            backdrop-filter: blur(5px);
+        }
+
+        .btn:hover {
+            background: var(--accent-color);
+            color: #000;
+            box-shadow: 0 0 20px var(--accent-color);
+        }
+
+        /* 侧边上传区 */
+        .sidebar {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            pointer-events: auto;
+        }
+
+        #videoPreview {
+            width: 120px;
+            height: 90px;
+            border-radius: 10px;
+            background: #000;
+            border: 1px solid var(--accent-color);
+            display: none;
+            transform: scaleX(-1);
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<canvas id="fireworksCanvas"></canvas>
+
+<div class="interface">
+    <div class="main-card">
+        <h1 id="yearTitle">2026 VOYAGE</h1>
+        <div id="timer">00:00:00:00</div>
+        <p id="statusMsg">准备好进入新纪元了吗？</p>
+    </div>
+
+    <div class="sidebar">
+        <video id="videoPreview" autoplay playsinline></video>
+        <button class="btn" onclick="toggleCamera()">📷 姿态控制</button>
+        <button class="btn" onclick="document.getElementById('bgUpload').click()">🖼️ 更换星空</button>
+        <input type="file" id="bgUpload" class="hidden" accept="image/*">
+        <button class="btn" onclick="document.getElementById('musicUpload').click()">🎵 能量音乐</button>
+        <input type="file" id="musicUpload" class="hidden" accept="audio/*">
+    </div>
+
+    <div class="controls">
+        <button class="btn" onclick="burstFirework()">手动引爆</button>
+        <button class="btn" onclick="toggleAuto()">自动巡航</button>
+    </div>
+</div>
+
+<script>
+    const fwCanvas = document.getElementById('fireworksCanvas');
+    const fwCtx = fwCanvas.getContext('2d');
+    const bgCanvas = document.getElementById('bgCanvas');
+    const bgCtx = bgCanvas.getContext('2d');
+
+    let width, height, particles = [], stars = [];
+    let autoMode = true;
+
+    // --- 初始化画布 ---
+    function init() {
+        width = fwCanvas.width = bgCanvas.width = window.innerWidth;
+        height = fwCanvas.height = bgCanvas.height = window.innerHeight;
+        createStars();
+    }
+
+    // --- 3D背景星空逻辑 ---
+    function createStars() {
+        stars = [];
+        for(let i=0; i<400; i++) {
+            stars.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                z: Math.random() * width,
+                o: Math.random()
+            });
+        }
+    }
+
+    function drawStars() {
+        bgCtx.fillStyle = '#00050a';
+        bgCtx.fillRect(0, 0, width, height);
+        stars.forEach(s => {
+            s.z -= 2;
+            if(s.z <= 0) s.z = width;
+            let sx = (s.x - width/2) * (width/s.z) + width/2;
+            let sy = (s.y - height/2) * (width/s.z) + height/2;
+            let size = (width/s.z) * 1.5;
+            bgCtx.fillStyle = `rgba(0, 242, 255, ${1 - s.z/width})`;
+            bgCtx.beginPath();
+            bgCtx.arc(sx, sy, size, 0, Math.PI*2);
+            bgCtx.fill();
+        });
+        requestAnimationFrame(drawStars);
+    }
+
+    // --- 烟花逻辑 ---
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x; this.y = y;
+            this.color = color;
+            this.velocity = {
+                x: (Math.random() - 0.5) * 12,
+                y: (Math.random() - 0.5) * 12
+            };
+            this.alpha = 1;
+            this.decay = Math.random() * 0.015 + 0.015;
+        }
+        draw() {
+            fwCtx.save();
+            fwCtx.globalAlpha = this.alpha;
+            fwCtx.beginPath();
+            fwCtx.arc(this.x, this.y, 2.5, 0, Math.PI*2);
+            fwCtx.fillStyle = this.color;
+            fwCtx.shadowBlur = 10;
+            fwCtx.shadowColor = this.color;
+            fwCtx.fill();
+            fwCtx.restore();
+        }
+        update() {
+            this.velocity.y += 0.1; // 重力
+            this.x += this.velocity.x;
+            this.y += this.velocity.y;
+            this.alpha -= this.decay;
+        }
+    }
+
+    function createFirework(x, y) {
+        const hue = Math.random() * 360;
+        const color = `hsl(${hue}, 100%, 60%)`;
+        for(let i=0; i<80; i++) particles.push(new Particle(x, y, color));
+    }
+
+    function animateFireworks() {
+        fwCtx.clearRect(0, 0, width, height);
+        particles.forEach((p, i) => {
+            if(p.alpha > 0) {
+                p.update();
+                p.draw();
+            } else {
+                particles.splice(i, 1);
+            }
+        });
+        if(autoMode && Math.random() < 0.03) {
+            createFirework(Math.random()*width, Math.random()*height*0.7);
+        }
+        requestAnimationFrame(animateFireworks);
+    }
+
+    // --- 核心功能交互 ---
+    function toggleAuto() { autoMode = !autoMode; }
+    function burstFirework() { createFirework(width/2, height/3); }
+
+    // 2026 倒计时
+    function updateTimer() {
+        const target = new Date('January 1, 2026 00:00:00').getTime();
+        const now = new Date().getTime();
+        const diff = target - now;
+
+        if (diff <= 0) {
+            document.getElementById('yearTitle').innerText = "WELCOME 2026";
+            document.getElementById('timer').innerText = "00:00:00:00";
+            return;
+        }
+
+        const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+        const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const s = Math.floor((diff % (1000 * 60)) / 1000);
+        document.getElementById('timer').innerText = 
+            `${d.toString().padStart(2,'0')}:${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+    }
+
+    // 音乐处理
+    document.getElementById('musicUpload').onchange = function(e) {
+        const file = e.target.files[0];
+        const audio = new Audio(URL.createObjectURL(file));
+        audio.play();
+        document.getElementById('statusMsg').innerText = "🎵 正在播放：能量律动";
+        // 扩展：这里可以接入 Web Audio API 实现随节奏自动放烟花
+    };
+
+    // 摄像头开关 (手势识别逻辑接口)
+    async function toggleCamera() {
+        const video = document.getElementById('videoPreview');
+        if (video.style.display === 'block') {
+            video.style.display = 'none';
+            if(video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+        } else {
+            const stream = await navigator.mediaDevices.getUserMedia({video: true});
+            video.srcObject = stream;
+            video.style.display = 'block';
+            document.getElementById('statusMsg').innerText = "📷 手势追踪已就绪 (虚拟识别中)";
+            
+            // 模拟手势：每隔一段时间检测手部动作产生烟花
+            setInterval(() => {
+                if(video.style.display === 'block') createFirework(Math.random()*width, Math.random()*height*0.5);
+            }, 3000);
+        }
+    }
+
+    window.onresize = init;
+    init();
+    drawStars();
+    animateFireworks();
+    setInterval(updateTimer, 1000);
+
+</script>
+</body>
+</html>

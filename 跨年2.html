@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 量子跨年 - 宇宙谐振</title>
+    <style>
+        :root {
+            --neon-purple: #bc13fe;
+            --neon-blue: #0ff;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #000; color: #fff;
+            font-family: 'Orbitron', sans-serif; overflow: hidden;
+        }
+
+        /* 画布层：分层渲染以提高性能 */
+        canvas { position: absolute; top: 0; left: 0; }
+        #particleCanvas { z-index: 1; } /* 背景粒子 */
+        #visualizerCanvas { z-index: 2; } /* 频谱能量环 */
+
+        /* 核心内容布局 */
+        .container {
+            position: relative; z-index: 10;
+            height: 100vh; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            pointer-events: none;
+        }
+
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 40px; border-radius: 40px;
+            text-align: center; pointer-events: auto;
+            box-shadow: 0 0 100px rgba(188, 19, 254, 0.2);
+        }
+
+        h1 {
+            font-size: 5rem; margin: 0;
+            background: linear-gradient(to bottom, #fff, var(--neon-purple));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+
+            filter: drop-shadow(0 0 10px var(--neon-purple));
+            letter-spacing: 10px;
+        }
+
+        #countdown {
+            font-size: 4rem; margin: 20px 0;
+            color: var(--neon-blue);
+            text-shadow: 0 0 30px var(--neon-blue);
+        }
+
+        /* 侧边交互栏 */
+        .control-panel {
+            position: absolute; left: 30px; top: 50%;
+            transform: translateY(-50%); z-index: 20;
+            display: flex; flex-direction: column; gap: 15px;
+            pointer-events: auto;
+        }
+
+        .tool-btn {
+            width: 60px; height: 60px; border-radius: 15px;
+            background: var(--glass); border: 1px solid rgba(255,255,255,0.2);
+            color: white; cursor: pointer; transition: 0.3s;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 1.2rem;
+        }
+
+        .tool-btn:hover {
+            background: var(--neon-purple);
+            box-shadow: 0 0 20px var(--neon-purple);
+            transform: translateX(5px);
+        }
+
+        /* 隐藏的文件输入 */
+        input[type="file"] { display: none; }
+
+        /* 底部状态 */
+        .status-bar {
+            position: absolute; bottom: 20px; width: 100%;
+            text-align: center; font-size: 0.8rem; opacity: 0.5;
+            letter-spacing: 2px;
+        }
+    </style>
+    <link href="https://gs.jurieo.com/gemini/fonts-googleapis/css2?family=Orbitron:wght@400;900&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<canvas id="particleCanvas"></canvas>
+<canvas id="visualizerCanvas"></canvas>
+
+<div class="container">
+    <div class="glass-panel">
+        <h1 id="yearHeader">2026</h1>
+        <div id="countdown">LOADING</div>
+        <div id="msg">量子引擎已启动</div>
+    </div>
+</div>
+
+<div class="control-panel">
+    <button class="tool-btn" title="音乐能量" onclick="document.getElementById('audioIn').click()">🎵</button>
+    <button class="tool-btn" title="引力模式" onclick="toggleGravity()">⚛️</button>
+    <button class="tool-btn" title="星域快照" onclick="takeSnapshot()">📸</button>
+</div>
+
+<input type="file" id="audioIn" accept="audio/*">
+
+<div class="status-bar">QUANTUM ENGINE V2.0 // NEURAL LINK STABLE</div>
+
+<script>
+    const pCanvas = document.getElementById('particleCanvas');
+    const pCtx = pCanvas.getContext('2d');
+    const vCanvas = document.getElementById('visualizerCanvas');
+    const vCtx = vCanvas.getContext('2d');
+
+    let particles = [], audioCtx, analyser, dataArray;
+    let gravity = false;
+
+    // --- 初始化 ---
+    function init() {
+        pCanvas.width = vCanvas.width = window.innerWidth;
+        pCanvas.height = vCanvas.height = window.innerHeight;
+        createParticles();
+    }
+
+    // --- 粒子系统：量子漂移 ---
+    class Particle {
+        constructor() {
+            this.reset();
+        }
+        reset() {
+            this.x = Math.random() * pCanvas.width;
+            this.y = Math.random() * pCanvas.height;
+            this.vx = (Math.random() - 0.5) * 2;
+            this.vy = (Math.random() - 0.5) * 2;
+            this.radius = Math.random() * 2 + 1;
+            this.color = Math.random() > 0.5 ? '#bc13fe' : '#0ff';
+        }
+        update() {
+            if(gravity) this.vy += 0.05; // 模拟引力
+            this.x += this.vx;
+            this.y += this.vy;
+
+            if(this.x < 0 || this.x > pCanvas.width || this.y > pCanvas.height) {
+                this.reset();
+                if(gravity) this.y = -10;
+            }
+        }
+        draw() {
+            pCtx.beginPath();
+            pCtx.arc(this.x, this.y, this.radius, 0, Math.PI*2);
+            pCtx.fillStyle = this.color;
+            pCtx.fill();
+        }
+    }
+
+    function createParticles() {
+        particles = [];
+        for(let i=0; i<150; i++) particles.push(new Particle());
+    }
+
+    // --- 音频频谱可视化 ---
+    document.getElementById('audioIn').onchange = function(e) {
+        const file = e.target.files[0];
+        const audio = new Audio(URL.createObjectURL(file));
+        
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        const source = audioCtx.createMediaElementSource(audio);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        analyser.fftSize = 256;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        
+        audio.play();
+        document.getElementById('msg').innerText = "AUDIO SYNC ACTIVE";
+    };
+
+    function drawVisualizer() {
+        vCtx.clearRect(0, 0, vCanvas.width, vCanvas.height);
+        if(!analyser) {
+            requestAnimationFrame(drawVisualizer);
+            return;
+        }
+
+        analyser.getByteFrequencyData(dataArray);
+        const centerX = vCanvas.width / 2;
+        const centerY = vCanvas.height / 2;
+        const radius = 200;
+
+        for(let i=0; i<dataArray.length; i++) {
+            const barHeight = dataArray[i] * 1.2;
+            const angle = (i / dataArray.length) * Math.PI * 2;
+            
+            const x1 = centerX + Math.cos(angle) * radius;
+            const y1 = centerY + Math.sin(angle) * radius;
+            const x2 = centerX + Math.cos(angle) * (radius + barHeight);
+            const y2 = centerY + Math.sin(angle) * (radius + barHeight);
+
+            vCtx.strokeStyle = `hsla(${280 + i}, 100%, 50%, 0.8)`;
+            vCtx.lineWidth = 4;
+            vCtx.beginPath();
+            vCtx.moveTo(x1, y1);
+            vCtx.lineTo(x2, y2);
+            vCtx.stroke();
+        }
+        requestAnimationFrame(drawVisualizer);
+    }
+
+    // --- 核心动画循环 ---
+    function animate() {
+        pCtx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+        pCtx.fillRect(0, 0, pCanvas.width, pCanvas.height);
+        
+        particles.forEach(p => {
+            p.update();
+            p.draw();
+        });
+        requestAnimationFrame(animate);
+    }
+
+    // --- 倒计时逻辑 ---
+    function countdown() {
+        const target = new Date('January 1, 2026 00:00:00').getTime();
+        const now = new Date().getTime();
+        const gap = target - now;
+
+        if(gap <= 0) {
+            document.getElementById('countdown').innerText = "NEW ERA BORN";
+            return;
+        }
+
+        const d = Math.floor(gap / (1000*60*60*24));
+        const h = Math.floor((gap % (1000*60*60*24)) / (1000*60*60));
+        const m = Math.floor((gap % (1000*60*60)) / (1000*60));
+        const s = Math.floor((gap % (1000*60)) / 1000);
+
+        document.getElementById('countdown').innerText = 
+            `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        
+        // 最后一分钟加速粒子
+        if(gap < 60000) gravity = true;
+    }
+
+    // --- 功能函数 ---
+    function toggleGravity() { gravity = !gravity; }
+    function takeSnapshot() {
+        const link = document.createElement('a');
+        link.download = '2026_Quantum_Moment.png';
+        link.href = pCanvas.toDataURL();
+        link.click();
+    }
+
+    window.onresize = init;
+    init();
+    animate();
+    drawVisualizer();
+    setInterval(countdown, 1000);
+
+    // 点击屏幕产生震荡波
+    window.onclick = (e) => {
+        for(let i=0; i<20; i++) {
+            let p = new Particle();
+            p.x = e.clientX; p.y = e.clientY;
+            p.vx = (Math.random()-0.5)*15;
+            p.vy = (Math.random()-0.5)*15;
+            particles.push(p);
+        }
+        if(particles.length > 300) particles.splice(0, 50);
+    };
+</script>
+
+</body>
+</html>

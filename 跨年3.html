@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 跨年视听盛宴 - Pro版</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Microsoft YaHei', sans-serif; }
+        canvas { display: block; }
+        
+        /* UI 容器 */
+        #ui-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; /* 让点击穿透到 canvas */
+            display: flex; flex-direction: column; justify-content: space-between;
+            z-index: 10;
+        }
+
+        /* 顶部控制栏 */
+        .top-bar {
+            padding: 20px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+            pointer-events: auto;
+            display: flex; gap: 10px; align-items: center;
+        }
+
+        /* 底部许愿栏 */
+        .bottom-bar {
+            padding: 20px;
+            background: linear-gradient(to top, rgba(0,0,0,0.9), transparent);
+            pointer-events: auto;
+            text-align: center;
+            display: flex; justify-content: center; gap: 10px;
+        }
+
+        /* 按钮与输入框样式 */
+        button, .file-btn {
+            background: rgba(0, 255, 255, 0.2);
+            border: 1px solid #0ff; color: #0ff;
+            padding: 8px 15px; border-radius: 20px;
+            cursor: pointer; text-transform: uppercase; font-weight: bold;
+            transition: 0.3s;
+            backdrop-filter: blur(5px);
+            font-size: 14px;
+        }
+        button:hover, .file-btn:hover {
+            background: #0ff; color: #000; box-shadow: 0 0 15px #0ff;
+        }
+        
+        input[type="text"] {
+            background: rgba(255,255,255,0.1); border: 1px solid #fff;
+            color: #fff; padding: 8px 15px; border-radius: 20px;
+            outline: none; width: 200px;
+        }
+
+        /* 隐藏文件输入 */
+        input[type="file"] { display: none; }
+        
+        /* 启动遮罩层 */
+        #start-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 100; pointer-events: auto;
+        }
+        
+        #start-btn {
+            font-size: 24px; padding: 15px 40px;
+            background: transparent; border: 2px solid #ff00de; color: #ff00de;
+        }
+        #start-btn:hover { background: #ff00de; color: #fff; box-shadow: 0 0 30px #ff00de; }
+
+        /* 倒计时 */
+        .countdown {
+            color: #fff; font-size: 20px; margin-left: auto; font-family: monospace;
+            text-shadow: 0 0 10px white;
+        }
+        
+        /* 摄像头画面 (隐藏但占位用于计算) */
+        #input_video { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="start-overlay">
+        <h1 style="color:white; text-shadow: 0 0 20px cyan; margin-bottom: 30px;">2026 Cyberpunk New Year</h1>
+        <button id="start-btn">开启视听盛宴 (Start Party)</button>
+        <p style="color:#aaa; margin-top:10px;">建议佩戴耳机获得最佳体验</p>
+    </div>
+
+    <canvas id="canvas"></canvas>
+    <video id="input_video"></video>
+
+    <div id="ui-container">
+        <div class="top-bar">
+            <label class="file-btn">
+                🎵 换背景音乐
+                <input type="file" id="music-upload" accept="audio/*">
+            </label>
+            <label class="file-btn">
+                🖼️ 换背景图
+                <input type="file" id="img-upload" accept="image/*">
+            </label>
+            <button id="cam-btn">📸 开启手势控制</button>
+            <div class="countdown" id="timer">00:00:00</div>
+        </div>
+
+        <div class="bottom-bar">
+            <input type="text" id="wish-input" placeholder="输入新年愿望 (例如: 暴富)..." maxlength="10">
+            <button id="send-wish">🚀 发射许愿烟花</button>
+        </div>
+    </div>
+
+<script>
+    // --- 1. 初始化与常量 ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+    
+    // 音频相关变量
+    let audioCtx, analyser, dataArray;
+    let audioSource = null;
+    let isAudioPlaying = false;
+    let bassThreshold = 240; // 低音触发阈值 (0-255)
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // --- 2. 增强版烟花系统 (含文字拖尾) ---
+    
+    const colors = ['#ff00cc', '#00ffff', '#ffff00', '#ff3333', '#00ff00'];
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x; this.y = y;
+            this.color = color;
+            const angle = Math.random() * Math.PI * 2;
+            const speed = Math.random() * 6 + 1;
+            this.vx = Math.cos(angle) * speed;
+            this.vy = Math.sin(angle) * speed;
+            this.life = 100;
+            this.gravity = 0.15;
+            this.friction = 0.96;
+            this.alpha = 1;
+        }
+        update() {
+            this.vx *= this.friction;
+            this.vy *= this.friction;
+            this.vy += this.gravity;
+            this.x += this.vx;
+            this.y += this.vy;
+            this.life--;
+            this.alpha = this.life / 100;
+        }
+        draw(ctx) {
+            ctx.globalAlpha = this.alpha;
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 2, 0, Math.PI*2);
+            ctx.fill();
+        }
+    }
+
+    class Rocket {
+        constructor(x, text = null) {
+            this.x = x;
+            this.y = height;
+            this.targetY = height * 0.2 + Math.random() * (height * 0.3);
+            this.color = colors[Math.floor(Math.random() * colors.length)];
+            this.text = text; // 许愿文字
+            this.speed = 15;
+            this.exploded = false;
+        }
+        update() {
+            this.y -= this.speed;
+            this.speed *= 0.98; // 减速上升
+            
+            // 爆炸条件
+            if (this.y <= this.targetY || this.speed < 2) {
+                this.explode();
+                return false; // 移除火箭
+            }
+            return true; // 保留火箭
+        }
+        draw(ctx) {
+            // 绘制火箭本体
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 3, 0, Math.PI*2);
+            ctx.fill();
+
+            // 绘制文字拖尾
+            if (this.text) {
+                ctx.save();
+                ctx.fillStyle = "#fff";
+                ctx.font = "bold 16px Arial";
+                ctx.textAlign = "center";
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 10;
+                ctx.fillText(this.text, this.x, this.y + 30);
+                ctx.restore();
+            }
+        }
+        explode() {
+            // 爆炸产生粒子
+            for(let i=0; i<80; i++) {
+                particles.push(new Particle(this.x, this.y, this.color));
+            }
+            // 如果有文字，爆炸时显示一个大的文字闪烁效果（简化处理）
+            if (this.text) {
+                floatingTexts.push({
+                    x: this.x, y: this.y, text: this.text, life: 60, scale: 1
+                });
+            }
+        }
+    }
+
+    let rockets = [];
+    let particles = [];
+    let floatingTexts = [];
+
+    // --- 3. 音频可视化引擎 ---
+    
+    async function initAudio(file) {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // 停止之前的音频
+        if (audioSource) audioSource.disconnect();
+        
+        const arrayBuffer = await file.arrayBuffer();
+        const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+        
+        audioSource = audioCtx.createBufferSource();
+        audioSource.buffer = audioBuffer;
+        audioSource.loop = true; // 循环播放
+        
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256; // 决定频谱条的数量 (256/2 = 128条)
+        
+        audioSource.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        
+        audioSource.start(0);
+        isAudioPlaying = true;
+        
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+    }
+
+    function drawVisualizer() {
+        if (!isAudioPlaying || !analyser) return;
+
+        analyser.getByteFrequencyData(dataArray);
+        
+        const barWidth = (width / dataArray.length) * 2.5;
+        let barHeight;
+        let x = 0;
+
+        // 检测低音 (Bass Drop)
+        // 检查前几个频率段（低频）的平均音量
+        let bassSum = 0;
+        for(let i=0; i<10; i++) bassSum += dataArray[i];
+        let bassAvg = bassSum / 10;
+
+        // 如果低音超过阈值，发射烟花 (增加冷却时间防止过于密集)
+        if (bassAvg > bassThreshold && Math.random() > 0.7) {
+            rockets.push(new Rocket(Math.random() * width));
+        }
+
+        // 绘制频谱
+        for (let i = 0; i < dataArray.length; i++) {
+            barHeight = dataArray[i] * 1.5; // 放大高度
+            
+            // 霓虹色填充
+            const r = barHeight + (25 * (i/dataArray.length));
+            const g = 250 * (i/dataArray.length);
+            const b = 50;
+            
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillRect(x, height - barHeight, barWidth, barHeight);
+            
+            x += barWidth + 1;
+        }
+    }
+
+    // --- 4. 主循环与逻辑 ---
+
+    function loop() {
+        // 背景拖尾效果
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+        ctx.fillRect(0, 0, width, height);
+
+        // 1. 绘制频谱
+        drawVisualizer();
+
+        // 2. 更新火箭
+        rockets = rockets.filter(r => r.update());
+        rockets.forEach(r => r.draw(ctx));
+
+        // 3. 更新粒子
+        particles = particles.filter(p => p.life > 0);
+        particles.forEach(p => { p.update(); p.draw(ctx); });
+
+        // 4. 更新悬浮文字 (许愿爆炸后的文字)
+        floatingTexts = floatingTexts.filter(t => t.life > 0);
+        floatingTexts.forEach(t => {
+            t.life--;
+            t.scale += 0.05; // 变大
+            ctx.save();
+            ctx.translate(t.x, t.y);
+            ctx.scale(t.scale, t.scale);
+            ctx.globalAlpha = t.life / 60;
+            ctx.fillStyle = "gold";
+            ctx.font = "bold 30px Microsoft YaHei";
+            ctx.textAlign = "center";
+            ctx.fillText(t.text, 0, 0);
+            ctx.restore();
+        });
+
+        requestAnimationFrame(loop);
+    }
+
+    // --- 5. 交互事件绑定 ---
+
+    // 启动按钮
+    document.getElementById('start-btn').addEventListener('click', () => {
+        document.getElementById('start-overlay').style.display = 'none';
+        loop();
+        // 尝试加载默认背景音（如果用户还没上传，这里可以放一个静音或者提示）
+        alert("请点击左上角上传一首动感的 MP3 音乐，体验节奏烟花！");
+    });
+
+    // 音乐上传
+    document.getElementById('music-upload').addEventListener('change', function(e) {
+        if (e.target.files[0]) {
+            initAudio(e.target.files[0]);
+        }
+    });
+
+    // 图片上传
+    document.getElementById('img-upload').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const url = URL.createObjectURL(file);
+            document.body.style.backgroundImage = `url(${url})`;
+            document.body.style.backgroundSize = "cover";
+            document.body.style.backgroundPosition = "center";
+        }
+    });
+
+    // 发射许愿
+    function launchWish() {
+        const input = document.getElementById('wish-input');
+        const text = input.value.trim();
+        if (text) {
+            rockets.push(new Rocket(width / 2, text));
+            input.value = ""; // 清空
+        }
+    }
+    document.getElementById('send-wish').addEventListener('click', launchWish);
+    // 回车发射
+    document.getElementById('wish-input').addEventListener('keypress', (e) => {
+        if(e.key === 'Enter') launchWish();
+    });
+
+    // 倒计时
+    setInterval(() => {
+        const target = new Date("2026-01-01T00:00:00").getTime();
+        const now = new Date().getTime();
+        const diff = target - now;
+        
+        if (diff <= 0) {
+            document.getElementById('timer').innerText = "HAPPY 2026!";
+            if (Math.random() > 0.8) rockets.push(new Rocket(Math.random()*width));
+        } else {
+            const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const s = Math.floor((diff % (1000 * 60)) / 1000);
+            document.getElementById('timer').innerText = 
+                `${d}天 ${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        }
+    }, 1000);
+
+    // --- 6. 摄像头手势 (保持精简版) ---
+    const videoElement = document.getElementById('input_video');
+    const hands = new Hands({locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`});
+    hands.setOptions({ maxNumHands: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    
+    hands.onResults((results) => {
+        if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+            const lm = results.multiHandLandmarks[0];
+            const indexFinger = lm[8]; // 食指尖
+            const x = (1 - indexFinger.x) * width;
+            const y = indexFinger.y * height;
+            
+            // 手指火花
+            for(let i=0; i<2; i++) {
+                particles.push(new Particle(x, y, '#fff'));
+            }
+            
+            // 简单的手势检测：如果食指在屏幕上半部分快速移动，可能触发
+            if (y < height * 0.3 && Math.random() > 0.95) {
+                rockets.push(new Rocket(x));
+            }
+        }
+    });
+
+    document.getElementById('cam-btn').addEventListener('click', async () => {
+        const cam = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({image: videoElement}); },
+            width: 640, height: 480
+        });
+        await cam.start();
+        document.getElementById('cam-btn').innerText = "✅ 手势已激活";
+        document.getElementById('cam-btn').disabled = true;
+    });
+
+</script>
+</body>
+</html>

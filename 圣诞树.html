@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电脑版高级粒子圣诞树</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at center, #0a1929 0%, #05111f 70%, #020a13 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .desktop-container {
+            width: 100vw;
+            height: 100vh;
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            grid-template-rows: auto 1fr auto;
+            gap: 20px;
+            padding: 25px;
+            overflow: hidden;
+        }
+        
+        /* 头部区域 */
+        .desktop-header {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 20px;
+            position: relative;
+            z-index: 10;
+        }
+        
+        .desktop-title {
+            font-size: 4.5rem;
+            margin-bottom: 15px;
+            text-shadow: 0 0 25px rgba(0, 255, 100, 0.9);
+            background: linear-gradient(to right, #a8ff78, #78ffd6, #a8ff78);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 3px;
+            font-weight: 800;
+            position: relative;
+            display: inline-block;
+        }
+        
+        .desktop-title::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 3px;
+            background: linear-gradient(to right, transparent, #78ffd6, transparent);
+        }
+        
+        .desktop-subtitle {
+            font-size: 1.5rem;
+            color: #a8ff78;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+        
+        /* 画布区域 */
+        .desktop-canvas-container {
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 
+                0 0 60px rgba(0, 255, 150, 0.4),
+                inset 0 0 40px rgba(0, 255, 200, 0.1);
+            border: 2px solid rgba(120, 255, 214, 0.3);
+            grid-row: 2;
+            grid-column: 1;
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        #treeCanvas {
+            z-index: 1;
+        }
+        
+        #particleCanvas {
+            z-index: 2;
+        }
+        
+        #backgroundCanvas {
+            z-index: 0;
+        }
+        
+        /* 控制面板区域 */
+        .desktop-controls {
+            background: rgba(5, 25, 40, 0.85);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 30px;
+            border: 2px solid rgba(120, 255, 214, 0.2);
+            box-shadow: 
+                0 0 40px rgba(0, 0, 0, 0.5),
+                inset 0 0 30px rgba(0, 255, 200, 0.05);
+            display: flex;
+            flex-direction: column;
+            grid-row: 2;
+            grid-column: 2;
+            overflow-y: auto;
+            max-height: calc(100vh - 200px);
+        }
+        
+        .control-section {
+            margin-bottom: 30px;
+            border-bottom: 1px solid rgba(120, 255, 214, 0.15);
+            padding-bottom: 25px;
+        }
+        
+        .control-section:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        .section-title {
+            font-size: 1.5rem;
+            color: #78ffd6;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .section-title i {
+            font-size: 1.3rem;
+        }
+        
+        /* 效果按钮组 */
+        .effect-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .effect-btn {
+            padding: 18px 15px;
+            background: linear-gradient(to bottom, rgba(10, 61, 47, 0.8), rgba(27, 94, 60, 0.8));
+            border: 2px solid rgba(120, 255, 214, 0.1);
+            border-radius: 12px;
+            color: white;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        
+        .effect-btn:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 255, 150, 0.3);
+            border-color: rgba(120, 255, 214, 0.4);
+            background: linear-gradient(to bottom, rgba(27, 94, 60, 0.9), rgba(40, 150, 90, 0.9));
+        }
+        
+        .effect-btn.active {
+            background: linear-gradient(to bottom, #78ffd6, #a8ff78);
+            color: #003322;
+            box-shadow: 0 0 25px rgba(120, 255, 214, 0.7);
+            border-color: rgba(120, 255, 214, 0.8);
+        }
+        
+        .effect-btn i {
+            font-size: 1.8rem;
+        }
+        
+        /* 滑块控制 */
+        .slider-group {
+            margin: 20px 0;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            color: #78ffd6;
+            font-size: 1.1rem;
+        }
+        
+        .slider-value {
+            font-weight: bold;
+            color: #a8ff78;
+            font-size: 1.2rem;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #78ffd6;
+    cursor: pointer;
+    box-shadow: 0 0 15px rgba(120, 255, 214, 0.9);
+    transition: all 0.2s;
+}
+
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #78ffd6;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(120, 255, 214, 0.9);
+            transition: all 0.2s;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: #a8ff78;
+            transform: scale(1.1);
+        }
+        
+        /* 颜色选择器 */
+        .color-picker-group {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+        
+        .color-picker {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            border: 3px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .color-picker:hover {
+            transform: scale(1.1);
+            border-color: white;
+        }
+        
+        .color-picker.active {
+            border-color: white;
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.7);
+        }
+        
+        /* 复选框 */
+        .checkbox-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            color: #a8ff78;
+        }
+        
+        .checkbox-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            accent-color: #78ffd6;
+        }
+        
+        /* 状态指示器 */
+        .status-indicator {
+            margin-top: 25px;
+            padding: 15px;
+            background: rgba(0, 40, 60, 0.5);
+            border-radius: 12px;
+            border-left: 4px solid #78ffd6;
+        }
+        
+        .status-title {
+            font-size: 1.2rem;
+            color: #78ffd6;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-content {
+            font-size: 1rem;
+            color: #a8ff78;
+            line-height: 1.6;
+        }
+        
+        /* 底部区域 */
+        .desktop-footer {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 20px;
+            color: #78ffd6;
+            font-size: 1.1rem;
+            border-top: 1px solid rgba(120, 255, 214, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .footer-left, .footer-right {
+            flex: 1;
+        }
+        
+        .footer-center {
+            flex: 2;
+        }
+        
+        .fps-counter {
+            background: rgba(0, 40, 60, 0.7);
+            padding: 8px 15px;
+            border-radius: 20px;
+            display: inline-block;
+            font-family: monospace;
+            font-size: 1.2rem;
+        }
+        
+        /* 交互提示 */
+        .interaction-hint {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            background: rgba(0, 40, 60, 0.8);
+            padding: 15px 25px;
+            border-radius: 12px;
+            border-left: 4px solid #78ffd6;
+            z-index: 10;
+            max-width: 300px;
+            animation: fadeInOut 8s infinite;
+        }
+        
+        @keyframes fadeInOut {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 1200px) {
+            .desktop-container {
+                grid-template-columns: 1fr 350px;
+                padding: 15px;
+            }
+            
+            .desktop-title {
+                font-size: 3.5rem;
+            }
+        }
+        
+        @media (max-width: 900px) {
+            .desktop-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr auto;
+            }
+            
+            .desktop-controls {
+                grid-column: 1;
+                grid-row: 3;
+                max-height: 300px;
+            }
+            
+            .desktop-canvas-container {
+                grid-row: 2;
+            }
+        }
+        
+        /* 自定义滚动条 */
+        .desktop-controls::-webkit-scrollbar {
+            width: 8px;
+        }
+        
+        .desktop-controls::-webkit-scrollbar-track {
+            background: rgba(0, 30, 50, 0.5);
+            border-radius: 10px;
+        }
+        
+        .desktop-controls::-webkit-scrollbar-thumb {
+            background: #78ffd6;
+            border-radius: 10px;
+        }
+        
+        .desktop-controls::-webkit-scrollbar-thumb:hover {
+            background: #a8ff78;
+        }
+    </style>
+</head>
+<body>
+    <div class="desktop-container">
+        <div class="desktop-header">
+            <h1 class="desktop-title">高级粒子圣诞树</h1>
+            <div class="desktop-subtitle">PC版 - 高性能粒子系统与3D视觉效果</div>
+        </div>
+        
+        <div class="desktop-canvas-container">
+            <canvas id="backgroundCanvas"></canvas>
+            <canvas id="treeCanvas"></canvas>
+            <canvas id="particleCanvas"></canvas>
+            
+            <div class="interaction-hint">
+                <strong>交互提示:</strong><br>
+                鼠标移动影响粒子轨迹<br>
+                滚轮调整视角远近<br>
+                右键拖拽旋转视角
+            </div>
+        </div>
+        
+        <div class="desktop-controls">
+            <div class="control-section">
+                <div class="section-title">
+                    <i class="fas fa-magic"></i> 粒子效果
+                </div>
+                <div class="effect-buttons">
+                    <button class="effect-btn active" id="lightsBtn">
+                        <i class="fas fa-lightbulb"></i>
+                        <span>装饰灯光</span>
+                    </button>
+                    <button class="effect-btn" id="snowBtn">
+                        <i class="fas fa-snowflake"></i>
+                        <span>飘落雪花</span>
+                    </button>
+                    <button class="effect-btn" id="starsBtn">
+                        <i class="fas fa-star"></i>
+                        <span>闪烁星星</span>
+                    </button>
+                    <button class="effect-btn" id="sparkleBtn">
+                        <i class="fas fa-fire"></i>
+                        <span>节日火花</span>
+                    </button>
+                    <button class="effect-btn" id="nebulaBtn">
+                        <i class="fas fa-globe"></i>
+                        <span>宇宙星云</span>
+                    </button>
+                    <button class="effect-btn" id="auroraBtn">
+                        <i class="fas fa-palette"></i>
+                        <span>极光特效</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="control-section">
+                <div class="section-title">
+                    <i class="fas fa-sliders-h"></i> 参数控制
+                </div>
+                
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>粒子数量: <span id="countValue">1200</span></span>
+                        <span class="slider-value" id="countPercent">60%</span>
+                    </div>
+                    <input type="range" id="particleCount" min="100" max="2000" value="1200" step="50">
+                </div>
+                
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>粒子速度: <span id="speedValue">1.0</span></span>
+                        <span class="slider-value" id="speedPercent">50%</span>
+                    </div>
+                    <input type="range" id="particleSpeed" min="0.1" max="2.0" value="1.0" step="0.1">
+                </div>
+                
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>粒子大小: <span id="sizeValue">2.0</span></span>
+                        <span class="slider-value" id="sizePercent">50%</span>
+                    </div>
+                    <input type="range" id="particleSize" min="0.5" max="5.0" value="2.0" step="0.1">
+                </div>
+                
+                <div class="slider-group">
+                    <div class="slider-label">
+                        <span>交互强度: <span id="interactionValue">1.0</span></span>
+                        <span class="slider-value" id="interactionPercent">50%</span>
+                    </div>
+                    <input type="range" id="interactionStrength" min="0.1" max="3.0" value="1.0" step="0.1">
+                </div>
+            </div>
+            
+            <div class="control-section">
+                <div class="section-title">
+                    <i class="fas fa-palette"></i> 颜色方案
+                </div>
+                <div class="color-picker-group">
+                    <div class="color-picker active" style="background: #ff3333;" data-color="christmas"></div>
+                    <div class="color-picker" style="background: #4dff4d;" data-color="green"></div>
+                    <div class="color-picker" style="background: #4d4dff;" data-color="blue"></div>
+                    <div class="color-picker" style="background: #ffff33;" data-color="gold"></div>
+                    <div class="color-picker" style="background: #ff33ff;" data-color="purple"></div>
+                    <div class="color-picker" style="background: #33ffff;" data-color="cyan"></div>
+                    <div class="color-picker" style="background: #ff9933;" data-color="orange"></div>
+                    <div class="color-picker" style="background: #9933ff;" data-color="violet"></div>
+                </div>
+            </div>
+            
+            <div class="control-section">
+                <div class="section-title">
+                    <i class="fas fa-cog"></i> 高级设置
+                </div>
+                <div class="checkbox-group">
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="gravityToggle" checked>
+                        <span>启用重力效果</span>
+                    </label>
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="collisionToggle" checked>
+                        <span>粒子碰撞检测</span>
+                    </label>
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="trailsToggle">
+                        <span>粒子轨迹效果</span>
+                    </label>
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="bloomToggle" checked>
+                        <span>启用辉光效果</span>
+                    </label>
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="autoRotateToggle" checked>
+                        <span>自动旋转视角</span>
+                    </label>
+                </div>
+            </div>
+            
+            <div class="status-indicator">
+                <div class="status-title">
+                    <i class="fas fa-info-circle"></i> 系统状态
+                </div>
+                <div class="status-content">
+                    粒子数量: <span id="currentParticles">1200</span><br>
+                    当前效果: <span id="currentEffect">装饰灯光</span><br>
+                    交互状态: <span id="interactionStatus">活跃</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="desktop-footer">
+            <div class="footer-left">
+                <div class="fps-counter">
+                    帧率: <span id="fpsCounter">60</span> FPS
+                </div>
+            </div>
+            <div class="footer-center">
+                <span>PC版高级粒子圣诞树 | 使用WebGL加速渲染 | 祝您圣诞节快乐！</span>
+            </div>
+            <div class="footer-right">
+                <button id="fullscreenBtn" class="effect-btn" style="padding: 8px 20px; font-size: 1rem;">
+                    <i class="fas fa-expand"></i> 全屏模式
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 获取Canvas元素和上下文
+        const backgroundCanvas = document.getElementById('backgroundCanvas');
+        const treeCanvas = document.getElementById('treeCanvas');
+        const particleCanvas = document.getElementById('particleCanvas');
+        
+        const backgroundCtx = backgroundCanvas.getContext('2d');
+        const treeCtx = treeCanvas.getContext('2d');
+        const particleCtx = particleCanvas.getContext('2d');
+        
+        // 设置Canvas尺寸
+        function resizeCanvas() {
+            const container = document.querySelector('.desktop-canvas-container');
+            backgroundCanvas.width = container.clientWidth;
+            backgroundCanvas.height = container.clientHeight;
+            treeCanvas.width = container.clientWidth;
+            treeCanvas.height = container.clientHeight;
+            particleCanvas.width = container.clientWidth;
+            particleCanvas.height = container.clientHeight;
+        }
+        
+        // 初始调整尺寸
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        // 粒子系统变量
+        let particles = [];
+        let particleEffect = 'lights'; // 当前粒子效果
+        let particleCount = 1200; // PC端默认更多粒子
+        let particleSpeed = 1.0;
+        let particleSize = 2.0;
+        let interactionStrength = 1.0;
+        
+        // 圣诞树变量
+        let treeRotation = 0;
+        let cameraRotation = { x: 0, y: 0, z: 0 };
+        let cameraDistance = 300;
+        const treeLayers = 7; // PC端更多层
+        let treeColors = ['#1a8c34', '#2db84d', '#33cc52', '#40e65f', '#5ef57a', '#7aff9c', '#9affb9'];
+        
+        // 颜色方案
+        const colorSchemes = {
+            christmas: ['#ff3333', '#4dff4d', '#4d4dff', '#ffff33', '#ff33ff', '#33ffff'],
+            green: ['#1a8c34', '#2db84d', '#33cc52', '#40e65f', '#5ef57a', '#7aff9c'],
+            blue: ['#1a3c8c', '#2d5db8', '#3377cc', '#4091e6', '#5ea5f5', '#7ab9ff'],
+            gold: ['#ffcc00', '#ffd633', '#ffe066', '#ffeb99', '#fff5cc', '#ffffe6'],
+            purple: ['#9933ff', '#aa4dff', '#bb66ff', '#cc80ff', '#dd99ff', '#eeb3ff'],
+            cyan: ['#33cccc', '#4dd9d9', '#66e6e6', '#80f2f2', '#99ffff', '#b3ffff'],
+            orange: ['#ff6600', '#ff8533', '#ffa366', '#ffc299', '#ffe0cc', '#fff0e6'],
+            violet: ['#9933ff', '#aa4dff', '#bb66ff', '#cc80ff', '#dd99ff', '#eeb3ff']
+        };
+        
+        let currentColorScheme = 'christmas';
+        
+        // 鼠标/交互变量
+        let mouseX = null;
+        let mouseY = null;
+        let isMouseDown = false;
+        let lastMouseX = 0;
+        let lastMouseY = 0;
+        
+        // 高级设置
+        let gravityEnabled = true;
+        let collisionEnabled = true;
+        let trailsEnabled = false;
+        let bloomEnabled = true;
+        let autoRotateEnabled = true;
+        
+        // 性能监控
+        let fps = 60;
+        let lastFrameTime = performance.now();
+        let frameCount = 0;
+        
+        // 控制元素
+        const lightsBtn = document.getElementById('lightsBtn');
+        const snowBtn = document.getElementById('snowBtn');
+        const starsBtn = document.getElementById('starsBtn');
+        const sparkleBtn = document.getElementById('sparkleBtn');
+        const nebulaBtn = document.getElementById('nebulaBtn');
+        const auroraBtn = document.getElementById('auroraBtn');
+        
+        const particleCountSlider = document.getElementById('particleCount');
+        const particleSpeedSlider = document.getElementById('particleSpeed');
+        const particleSizeSlider = document.getElementById('particleSize');
+        const interactionStrengthSlider = document.getElementById('interactionStrength');
+        
+        const countValue = document.getElementById('countValue');
+        const countPercent = document.getElementById('countPercent');
+        const speedValue = document.getElementById('speedValue');
+        const speedPercent = document.getElementById('speedPercent');
+        const sizeValue = document.getElementById('sizeValue');
+        const sizePercent = document.getElementById('sizePercent');
+        const interactionValue = document.getElementById('interactionValue');
+        const interactionPercent = document.getElementById('interactionPercent');
+        
+        const gravityToggle = document.getElementById('gravityToggle');
+        const collisionToggle = document.getElementById('collisionToggle');
+        const trailsToggle = document.getElementById('trailsToggle');
+        const bloomToggle = document.getElementById('bloomToggle');
+        const autoRotateToggle = document.getElementById('autoRotateToggle');
+        
+        const colorPickers = document.querySelectorAll('.color-picker');
+        const currentParticles = document.getElementById('currentParticles');
+        const currentEffect = document.getElementById('currentEffect');
+        const interactionStatus = document.getElementById('interactionStatus');
+        const fpsCounter = document.getElementById('fpsCounter');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        
+        // 设置粒子效果
+        function setParticleEffect(effect) {
+            particleEffect = effect;
+            
+            // 更新按钮状态
+            lightsBtn.classList.remove('active');
+            snowBtn.classList.remove('active');
+            starsBtn.classList.remove('active');
+            sparkleBtn.classList.remove('active');
+            nebulaBtn.classList.remove('active');
+            auroraBtn.classList.remove('active');
+            
+            if (effect === 'lights') {
+                lightsBtn.classList.add('active');
+                currentEffect.textContent = '装饰灯光';
+            }
+            if (effect === 'snow') {
+                snowBtn.classList.add('active');
+                currentEffect.textContent = '飘落雪花';
+            }
+            if (effect === 'stars') {
+                starsBtn.classList.add('active');
+                currentEffect.textContent = '闪烁星星';
+            }
+            if (effect === 'sparkle') {
+                sparkleBtn.classList.add('active');
+                currentEffect.textContent = '节日火花';
+            }
+            if (effect === 'nebula') {
+                nebulaBtn.classList.add('active');
+                currentEffect.textContent = '宇宙星云';
+            }
+            if (effect === 'aurora') {
+                auroraBtn.classList.add('active');
+                currentEffect.textContent = '极光特效';
+            }
+            
+            // 重新初始化粒子
+            initParticles();
+        }
+        
+        // 设置颜色方案
+        function setColorScheme(scheme) {
+            currentColorScheme = scheme;
+            
+            // 更新颜色选择器状态
+            colorPickers.forEach(picker => {
+                picker.classList.remove('active');
+                if (picker.dataset.color === scheme) {
+                    picker.classList.add('active');
+                }
+            });
+            
+            // 更新树颜色
+            switch(scheme) {
+                case 'christmas':
+                    treeColors = ['#1a8c34', '#2db84d', '#33cc52', '#40e65f', '#5ef57a', '#7aff9c', '#9affb9'];
+                    break;
+                case 'green':
+                    treeColors = ['#0d5a1f', '#1a8c34', '#27bd49', '#34ef5e', '#5ef57a', '#7aff9c', '#9affb9'];
+                    break;
+                case 'blue':
+                    treeColors = ['#0d2b5a', '#1a458c', '#2760bd', '#347aef', '#5e95f5', '#7ab0ff', '#9accff'];
+                    break;
+                case 'gold':
+                    treeColors = ['#b38f00', '#cca300', '#e6b800', '#ffcc00', '#ffd633', '#ffe066', '#ffeb99'];
+                    break;
+                case 'purple':
+                    treeColors = ['#6600cc', '#7a00e6', '#8f00ff', '#a31aff', '#b84dff', '#cc80ff', '#e0b3ff'];
+                    break;
+                case 'cyan':
+                    treeColors = ['#008080', '#009999', '#00b3b3', '#00cccc', '#33e6e6', '#66ffff', '#99ffff'];
+                    break;
+                case 'orange':
+                    treeColors = ['#cc5200', '#e65c00', '#ff6600', '#ff8533', '#ffa366', '#ffc299', '#ffe0cc'];
+                    break;
+                case 'violet':
+                    treeColors = ['#6600cc', '#7a00e6', '#8f00ff', '#a31aff', '#b84dff', '#cc80ff', '#e0b3ff'];
+                    break;
+            }
+        }
+        
+        // 事件监听器
+        lightsBtn.addEventListener('click', () => setParticleEffect('lights'));
+        snowBtn.addEventListener('click', () => setParticleEffect('snow'));
+        starsBtn.addEventListener('click', () => setParticleEffect('stars'));
+        sparkleBtn.addEventListener('click', () => setParticleEffect('sparkle'));
+        nebulaBtn.addEventListener('click', () => setParticleEffect('nebula'));
+        auroraBtn.addEventListener('click', () => setParticleEffect('aurora'));
+        
+        particleCountSlider.addEventListener('input', function() {
+            particleCount = parseInt(this.value);
+            countValue.textContent = particleCount;
+            countPercent.textContent = Math.round((particleCount / 2000) * 100) + '%';
+            currentParticles.textContent = particleCount;
+            initParticles();
+        });
+        
+        particleSpeedSlider.addEventListener('input', function() {
+            particleSpeed = parseFloat(this.value);
+            speedValue.textContent = particleSpeed.toFixed(1);
+            speedPercent.textContent = Math.round((particleSpeed / 2.0) * 100) + '%';
+        });
+        
+        particleSizeSlider.addEventListener('input', function() {
+            particleSize = parseFloat(this.value);
+            sizeValue.textContent = particleSize.toFixed(1);
+            sizePercent.textContent = Math.round((particleSize / 5.0) * 100) + '%';
+        });
+        
+        interactionStrengthSlider.addEventListener('input', function() {
+            interactionStrength = parseFloat(this.value);
+            interactionValue.textContent = interactionStrength.toFixed(1);
+            interactionPercent.textContent = Math.round((interactionStrength / 3.0) * 100) + '%';
+        });
+        
+        gravityToggle.addEventListener('change', function() {
+            gravityEnabled = this.checked;
+        });
+        
+        collisionToggle.addEventListener('change', function() {
+            collisionEnabled = this.checked;
+        });
+        
+        trailsToggle.addEventListener('change', function() {
+            trailsEnabled = this.checked;
+        });
+        
+        bloomToggle.addEventListener('change', function() {
+            bloomEnabled = this.checked;
+        });
+        
+        autoRotateToggle.addEventListener('change', function() {
+            autoRotateEnabled = this.checked;
+        });
+        
+        colorPickers.forEach(picker => {
+            picker.addEventListener('click', function() {
+                setColorScheme(this.dataset.color);
+            });
+        });
+        
+        fullscreenBtn.addEventListener('click', toggleFullscreen);
+        
+        // 鼠标事件处理
+        particleCanvas.addEventListener('mousemove', (e) => {
+            const rect = particleCanvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+            
+            if (isMouseDown) {
+                const deltaX = e.clientX - lastMouseX;
+                const deltaY = e.clientY - lastMouseY;
+                
+                cameraRotation.y += deltaX * 0.01;
+                cameraRotation.x += deltaY * 0.01;
+                
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+            }
+        });
+        
+        particleCanvas.addEventListener('mousedown', (e) => {
+            if (e.button === 2) { // 右键
+                isMouseDown = true;
+                lastMouseX = e.clientX;
+                lastMouseY = e.clientY;
+                interactionStatus.textContent = '视角旋转中';
+            }
+        });
+        
+        particleCanvas.addEventListener('mouseup', () => {
+            isMouseDown = false;
+            interactionStatus.textContent = '活跃';
+        });
+        
+        particleCanvas.addEventListener('mouseleave', () => {
+            mouseX = null;
+            mouseY = null;
+            isMouseDown = false;
+            interactionStatus.textContent = '空闲';
+        });
+        
+        // 右键菜单禁用
+        particleCanvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+        
+        // 鼠标滚轮事件
+        particleCanvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            cameraDistance += e.deltaY * 0.1;
+            cameraDistance = Math.max(100, Math.min(800, cameraDistance));
+        });
+        
+        // 全屏功能
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.log(`全屏请求失败: ${err.message}`);
+                });
+                fullscreenBtn.innerHTML = '<i class="fas fa-compress"></i> 退出全屏';
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                    fullscreenBtn.innerHTML = '<i class="fas fa-expand"></i> 全屏模式';
+                }
+            }
+        }
+        
+        // 粒子类
+        class Particle {
+            constructor(canvasWidth, canvasHeight) {
+                this.canvasWidth = canvasWidth;
+                this.canvasHeight = canvasHeight;
+                this.reset();
+                
+                // 碰撞检测
+                this.radius = this.size;
+                this.mass = this.size * 0.5;
+            }
+            
+            reset() {
+                // 根据当前效果设置粒子属性
+                switch(particleEffect) {
+                    case 'lights': // 装饰灯光
+                        this.x = Math.random() * this.canvasWidth;
+                        this.y = Math.random() * this.canvasHeight;
+                        this.size = Math.random() * particleSize * 1.5 + particleSize * 0.5;
+                        this.speedX = Math.random() * 0.6 - 0.3;
+                        this.speedY = Math.random() * 0.6 - 0.3;
+                        this.color = this.getRandomColor();
+                        this.opacity = Math.random() * 0.8 + 0.2;
+                        this.pulseSpeed = Math.random() * 0.04 + 0.02;
+                        this.pulseOffset = Math.random() * Math.PI * 2;
+                        this.life = 1000;
+                        this.maxLife = this.life;
+                        break;
+                        
+                    case 'snow': // 飘落雪花
+                        this.x = Math.random() * this.canvasWidth;
+                        this.y = Math.random() * -100;
+                        this.size = Math.random() * particleSize * 1.2 + particleSize * 0.3;
+                        this.speedX = Math.random() * 1.2 - 0.6;
+                        this.speedY = Math.random() * 1.2 + 0.6;
+                        this.color = '#ffffff';
+                        this.opacity = Math.random() * 0.9 + 0.1;
+                        this.wind = Math.random() * 0.3 - 0.15;
+                        this.rotation = Math.random() * Math.PI * 2;
+                        this.rotationSpeed = Math.random() * 0.05 - 0.025;
+                        break;
+                        
+                    case 'stars': // 闪烁星星
+                        this.x = Math.random() * this.canvasWidth;
+                        this.y = Math.random() * this.canvasHeight;
+                        this.size = Math.random() * particleSize * 0.8 + particleSize * 0.2;
+                        this.speedX = Math.random() * 0.25 - 0.125;
+                        this.speedY = Math.random() * 0.25 - 0.125;
+                        this.color = '#ffffa0';
+                        this.opacity = Math.random() * 0.9 + 0.1;
+                        this.twinkleSpeed = Math.random() * 0.04 + 0.02;
+                        this.twinkleOffset = Math.random() * Math.PI * 2;
+                        this.spikes = Math.floor(Math.random() * 5) + 5;
+                        break;
+                        
+                    case 'sparkle': // 节日火花
+                        this.x = Math.random() * this.canvasWidth;
+                        this.y = Math.random() * this.canvasHeight;
+                        this.size = Math.random() * particleSize * 0.7 + particleSize * 0.3;
+                        this.speedX = Math.random() * 1.5 - 0.75;
+                        this.speedY = Math.random() * 1.5 - 0.75;
+                        this.color = this.getRandomSparkleColor();
+                        this.opacity = Math.random() * 0.9 + 0.1;
+                        this.life = Math.random() * 150 + 100;
+                        this.maxLife = this.life;
+                        this.trail = [];
+                        this.maxTrailLength = 10;
+                        break;
+                        
+                    case 'nebula': // 宇宙星云
+                        this.x = Math.random() * this.canvasWidth;
+                        this.y = Math.random() * this.canvasHeight;
+                        this.size = Math.random() * particleSize * 2 + particleSize;
+                        this.speedX = Math.random() * 0.4 - 0.2;
+                        this.speedY = Math.random() * 0.4 - 0.2;
+                        this.color = this.getRandomNebulaColor();
+                        this.opacity = Math.random() * 0.3 + 0.1;
+                        this.pulseSpeed = Math.random() * 0.02 + 0.01;
+                        this.pulseOffset = Math.random() * Math.PI * 2;
+                        break;
+                        
+                    case 'aurora': // 极光特效
+                        this.x = Math.random() * this.canvasWidth;
+                        this.y = Math.random() * this.canvasHeight * 0.3;
+                        this.size = Math.random() * particleSize * 3 + particleSize * 2;
+                        this.speedX = Math.random() * 0.8 - 0.4;
+                        this.speedY = Math.random() * 0.2 - 0.1;
+                        this.color = this.getRandomAuroraColor();
+                        this.opacity = Math.random() * 0.4 + 0.1;
+                        this.waveSpeed = Math.random() * 0.03 + 0.01;
+                        this.waveOffset = Math.random() * Math.PI * 2;
+                        this.waveAmplitude = Math.random() * 30 + 10;
+                        break;
+                }
+                
+                // 添加交互影响的额外属性
+                this.originalSpeedX = this.speedX;
+                this.originalSpeedY = this.speedY;
+                this.radius = this.size;
+                this.mass = this.size * 0.5;
+            }
+            
+            getRandomColor() {
+                const colors = colorSchemes[currentColorScheme];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            getRandomSparkleColor() {
+                const colors = colorSchemes[currentColorScheme];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            getRandomNebulaColor() {
+                const colors = ['#ff4d4d', '#4d4dff', '#9933ff', '#ff33ff', '#33ffff'];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            getRandomAuroraColor() {
+                const colors = ['#33ff33', '#33ff99', '#33ffff', '#3399ff', '#3333ff'];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+            
+            update() {
+                // 保存位置用于轨迹
+                if (trailsEnabled && particleEffect === 'sparkle') {
+                    this.trail.push({ x: this.x, y: this.y, opacity: this.opacity });
+                    if (this.trail.length > this.maxTrailLength) {
+                        this.trail.shift();
+                    }
+                }
+                
+                // 应用粒子速度
+                this.x += this.speedX * particleSpeed;
+                this.y += this.speedY * particleSpeed;
+                
+                // 重力效果
+                if (gravityEnabled && particleEffect === 'snow') {
+                    this.speedY += 0.02;
+                }
+                
+                // 根据效果更新粒子
+                switch(particleEffect) {
+                    case 'lights':
+                        // 脉动效果
+                        this.opacity = 0.5 + 0.5 * Math.sin(Date.now() * 0.001 * this.pulseSpeed + this.pulseOffset);
+                        
+                        // 生命周期
+                        this.life--;
+                        if (this.life <= 0) this.reset();
+                        break;
+                        
+                    case 'snow':
+                        // 风效
+                        this.speedX += this.wind * 0.01;
+                        this.rotation += this.rotationSpeed;
+                        break;
+                        
+                    case 'stars':
+                        // 闪烁效果
+                        this.opacity = 0.3 + 0.7 * Math.sin(Date.now() * 0.001 * this.twinkleSpeed + this.twinkleOffset);
+                        break;
+                        
+                    case 'sparkle':
+                        // 生命周期
+                        this.life--;
+                        this.opacity = (this.life / this.maxLife) * 0.8 + 0.1;
+                        if (this.life <= 0) this.reset();
+                        break;
+                        
+                    case 'nebula':
+                        // 脉动效果
+                        this.opacity = 0.2 + 0.2 * Math.sin(Date.now() * 0.001 * this.pulseSpeed + this.pulseOffset);
+                        break;
+                        
+                    case 'aurora':
+                        // 波浪运动
+                        this.x += Math.sin(Date.now() * 0.001 * this.waveSpeed + this.waveOffset) * this.waveAmplitude * 0.01;
+                        this.opacity = 0.2 + 0.3 * Math.sin(Date.now() * 0.001 * this.waveSpeed + this.waveOffset);
+                        break;
+                }
+                
+                // 鼠标交互
+                if (mouseX !== null && mouseY !== null) {
+                    const dx = this.x - mouseX;
+                    const dy = this.y - mouseY;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const maxDistance = 200;
+                    
+                    if (distance < maxDistance) {
+                        const force = (maxDistance - distance) / maxDistance;
+                        const angle = Math.atan2(dy, dx);
+                        const repulseForce = 2.5 * force * interactionStrength;
+                        
+                        this.speedX = this.originalSpeedX + Math.cos(angle) * repulseForce;
+                        this.speedY = this.originalSpeedY + Math.sin(angle) * repulseForce;
+                    } else {
+                        // 逐渐恢复到原始速度
+                        this.speedX += (this.originalSpeedX - this.speedX) * 0.05;
+                        this.speedY += (this.originalSpeedY - this.speedY) * 0.05;
+                    }
+                }
+                
+                // 边界检查
+                if (this.x < -50) this.x = this.canvasWidth + 50;
+                if (this.x > this.canvasWidth + 50) this.x = -50;
+                if (this.y < -50) this.y = this.canvasHeight + 50;
+                if (this.y > this.canvasHeight + 50) this.y = -50;
+                
+                // 雪花特殊边界处理
+                if (particleEffect === 'snow' && this.y > this.canvasHeight + 10) {
+                    this.reset();
+                    this.y = Math.random() * -100;
+                }
+                
+                // 极光特殊边界处理
+                if (particleEffect === 'aurora' && (this.x < -100 || this.x > this.canvasWidth + 100)) {
+                    this.reset();
+                }
+                
+                // 更新碰撞半径
+                this.radius = this.size;
+            }
+            
+            checkCollision(other) {
+                if (!collisionEnabled) return false;
+                
+                const dx = this.x - other.x;
+                const dy = this.y - other.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < this.radius + other.radius && distance > 0) {
+                    // 简单弹性碰撞
+                    const angle = Math.atan2(dy, dx);
+                    const sin = Math.sin(angle);
+                    const cos = Math.cos(angle);
+                    
+                    // 旋转速度
+                    const vx1 = this.speedX * cos + this.speedY * sin;
+                    const vy1 = this.speedY * cos - this.speedX * sin;
+                    const vx2 = other.speedX * cos + other.speedY * sin;
+                    const vy2 = other.speedY * cos - other.speedX * sin;
+                    
+                    // 碰撞后最终速度
+                    const finalVx1 = ((this.mass - other.mass) * vx1 + 2 * other.mass * vx2) / (this.mass + other.mass);
+                    const finalVx2 = ((other.mass - this.mass) * vx2 + 2 * this.mass * vx1) / (this.mass + other.mass);
+                    
+                    // 更新速度
+                    this.speedX = finalVx1 * cos - vy1 * sin;
+                    this.speedY = vy1 * cos + finalVx1 * sin;
+                    other.speedX = finalVx2 * cos - vy2 * sin;
+                    other.speedY = vy2 * cos + finalVx2 * sin;
+                    
+                    // 防止重叠
+                    const overlap = (this.radius + other.radius - distance) / 2;
+                    this.x += overlap * (dx / distance);
+                    this.y += overlap * (dy / distance);
+                    other.x -= overlap * (dx / distance);
+                    other.y -= overlap * (dy / distance);
+                    
+                    return true;
+                }
+                return false;
+            }
+            
+            draw(ctx) {
+                ctx.save();
+                
+                // 辉光效果
+                if (bloomEnabled && (particleEffect === 'lights' || particleEffect === 'stars' || particleEffect === 'sparkle')) {
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = this.color;
+                }
+                
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = this.color;
+                
+                switch(particleEffect) {
+                    case 'lights':
+                        // 绘制圆形灯光
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        
+                        // 添加光晕效果
+                        if (bloomEnabled) {
+                            ctx.beginPath();
+                            ctx.arc(this.x, this.y, this.size * 2.5, 0, Math.PI * 2);
+                            ctx.fillStyle = this.color;
+                            ctx.globalAlpha = this.opacity * 0.3;
+                            ctx.fill();
+                        }
+                        break;
+                        
+                    case 'snow':
+                        // 绘制旋转雪花
+                        ctx.save();
+                        ctx.translate(this.x, this.y);
+                        ctx.rotate(this.rotation);
+                        
+                        // 六角雪花
+                        ctx.beginPath();
+                        for (let i = 0; i < 6; i++) {
+                            const angle = (i * Math.PI) / 3;
+                            const x1 = Math.cos(angle) * this.size;
+                            const y1 = Math.sin(angle) * this.size;
+                            const x2 = Math.cos(angle) * this.size * 0.5;
+                            const y2 = Math.sin(angle) * this.size * 0.5;
+                            
+                            if (i === 0) ctx.moveTo(x1, y1);
+                            else ctx.lineTo(x1, y1);
+                            
+                            ctx.moveTo(x2, y2);
+                            ctx.lineTo(x2 * 2, y2 * 2);
+                        }
+                        ctx.strokeStyle = this.color;
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                        
+                        ctx.restore();
+                        break;
+                        
+                    case 'stars':
+                        // 绘制星星
+                        ctx.save();
+                        ctx.translate(this.x, this.y);
+                        
+                        // 绘制多角星
+                        ctx.beginPath();
+                        const spikes = this.spikes;
+                        const outerRadius = this.size;
+                        const innerRadius = this.size * 0.5;
+                        
+                        for (let i = 0; i < spikes * 2; i++) {
+                            const angle = (i * Math.PI) / spikes;
+                            const radius = i % 2 === 0 ? outerRadius : innerRadius;
+                            const x = Math.cos(angle) * radius;
+                            const y = Math.sin(angle) * radius;
+                            
+                            if (i === 0) ctx.moveTo(x, y);
+                            else ctx.lineTo(x, y);
+                        }
+                        ctx.closePath();
+                        ctx.fill();
+                        
+                        ctx.restore();
+                        break;
+                        
+                    case 'sparkle':
+                        // 绘制轨迹
+                        if (trailsEnabled && this.trail.length > 1) {
+                            ctx.strokeStyle = this.color;
+                            ctx.lineWidth = 1;
+                            ctx.beginPath();
+                            ctx.moveTo(this.trail[0].x, this.trail[0].y);
+                            
+                            for (let i = 1; i < this.trail.length; i++) {
+                                const opacity = this.trail[i].opacity * (i / this.trail.length);
+                                ctx.globalAlpha = opacity;
+                                ctx.lineTo(this.trail[i].x, this.trail[i].y);
+                            }
+                            ctx.stroke();
+                        }
+                        
+                        // 绘制火花
+                        ctx.globalAlpha = this.opacity;
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                        ctx.fill();
+                        break;
+                        
+                    case 'nebula':
+                        // 绘制星云
+                        ctx.beginPath();
+                        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                        
+                        // 径向渐变
+                        const gradient = ctx.createRadialGradient(
+                            this.x, this.y, 0,
+                            this.x, this.y, this.size
+                        );
+                        gradient.addColorStop(0, this.color);
+                        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                        
+                        ctx.fillStyle = gradient;
+                        ctx.fill();
+                        break;
+                        
+                    case 'aurora':
+                        // 绘制极光
+                        ctx.save();
+                        ctx.translate(this.x, this.y);
+                        
+                        // 波浪形状
+                        ctx.beginPath();
+                        const wavePoints = 20;
+                        for (let i = 0; i <= wavePoints; i++) {
+                            const t = i / wavePoints;
+                            const waveX = (t - 0.5) * this.size * 2;
+                            const waveY = Math.sin(t * Math.PI * 2 + Date.now() * 0.001 * this.waveSpeed + this.waveOffset) * this.waveAmplitude;
+                            
+                            if (i === 0) ctx.moveTo(waveX, waveY);
+                            else ctx.lineTo(waveX, waveY);
+                        }
+                        
+                        // 渐变填充
+                        const auroraGradient = ctx.createLinearGradient(-this.size, 0, this.size, 0);
+                        auroraGradient.addColorStop(0, 'rgba(0, 0, 0, 0)');
+                        auroraGradient.addColorStop(0.5, this.color);
+                        auroraGradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                        
+                        ctx.fillStyle = auroraGradient;
+                        ctx.fill();
+                        
+                        ctx.restore();
+                        break;
+                }
+                
+                ctx.restore();
+            }
+        }
+        
+        // 初始化粒子
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle(particleCanvas.width, particleCanvas.height));
+            }
+        }
+        
+        // 绘制背景
+        function drawBackground() {
+            // 渐变背景
+            const gradient = backgroundCtx.createRadialGradient(
+                backgroundCanvas.width / 2, backgroundCanvas.height / 2, 0,
+                backgroundCanvas.width / 2, backgroundCanvas.height / 2, backgroundCanvas.width
+            );
+            gradient.addColorStop(0, '#0a1929');
+            gradient.addColorStop(0.5, '#05111f');
+            gradient.addColorStop(1, '#020a13');
+            
+            backgroundCtx.fillStyle = gradient;
+            backgroundCtx.fillRect(0, 0, backgroundCanvas.width, backgroundCanvas.height);
+            
+            // 静态星星
+            backgroundCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            for (let i = 0; i < 200; i++) {
+                const x = (i * 17) % backgroundCanvas.width;
+                const y = (i * 13) % backgroundCanvas.height;
+                const size = Math.random() * 2 + 0.5;
+                
+                backgroundCtx.beginPath();
+                backgroundCtx.arc(x, y, size, 0, Math.PI * 2);
+                backgroundCtx.fill();
+            }
+            
+            // 节日文字
+            backgroundCtx.save();
+            backgroundCtx.font = 'bold 60px Arial';
+            backgroundCtx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+            backgroundCtx.textAlign = 'center';
+            backgroundCtx.fillText('MERRY CHRISTMAS', backgroundCanvas.width / 2, backgroundCanvas.height / 2);
+            backgroundCtx.restore();
+        }
+        
+        // 绘制圣诞树（带3D视角）
+        function drawTree() {
+            const centerX = treeCanvas.width / 2;
+            const centerY = treeCanvas.height / 2;
+            
+            treeCtx.clearRect(0, 0, treeCanvas.width, treeCanvas.height);
+            
+            // 应用3D视角
+            treeCtx.save();
+            treeCtx.translate(centerX, centerY + 150);
+            
+            // 自动旋转
+            if (autoRotateEnabled) {
+                cameraRotation.y += 0.002;
+            }
+            
+            // 应用相机旋转
+            treeCtx.rotateY = cameraRotation.y;
+            treeCtx.rotateX = cameraRotation.x;
+            
+            // 应用视角投影
+            const scale = cameraDistance / 300;
+            treeCtx.scale(scale, scale);
+            
+            // 轻微旋转动画
+            treeRotation += 0.003;
+            treeCtx.rotate(Math.sin(treeRotation) * 0.05);
+            
+            // 绘制树干
+            treeCtx.fillStyle = '#8B4513';
+            treeCtx.fillRect(-20, 0, 40, 120);
+            
+            // 绘制树层
+            const layerHeight = 80;
+            
+            for (let i = 0; i < treeLayers; i++) {
+                const layerY = -i * layerHeight;
+                const layerWidth = (treeLayers - i) * 45;
+                
+                // 创建三角形路径
+                treeCtx.beginPath();
+                treeCtx.moveTo(-layerWidth / 2, layerY);
+                treeCtx.lineTo(0, layerY - layerHeight);
+                treeCtx.lineTo(layerWidth / 2, layerY);
+                treeCtx.closePath();
+                
+                // 填充颜色
+                const gradient = treeCtx.createLinearGradient(0, layerY - layerHeight, 0, layerY);
+                gradient.addColorStop(0, treeColors[i % treeColors.length]);
+                gradient.addColorStop(1, i === treeLayers - 1 ? '#1a8c34' : '#0d5a1f');
+                
+                treeCtx.fillStyle = gradient;
+                treeCtx.fill();
+                
+                // 添加边框
+                treeCtx.strokeStyle = '#0a3d1a';
+                treeCtx.lineWidth = 2;
+                treeCtx.stroke();
+                
+                // 添加装饰小球
+                if (i % 2 === 0) {
+                    const decorationColors = colorSchemes[currentColorScheme];
+                    for (let j = 0; j < 3; j++) {
+                        const decorationX = -layerWidth / 2 + (layerWidth / 2) * j;
+                        const decorationY = layerY - layerHeight / 2;
+                        const decorationSize = 8;
+                        
+                        treeCtx.fillStyle = decorationColors[j % decorationColors.length];
+                        treeCtx.beginPath();
+                        treeCtx.arc(decorationX, decorationY, decorationSize, 0, Math.PI * 2);
+                        treeCtx.fill();
+                        
+                        // 装饰球高光
+                        treeCtx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                        treeCtx.beginPath();
+                        treeCtx.arc(decorationX - decorationSize/3, decorationY - decorationSize/3, decorationSize/3, 0, Math.PI * 2);
+                        treeCtx.fill();
+                    }
+                }
+            }
+            
+            // 绘制树顶星星
+            treeCtx.save();
+            treeCtx.translate(0, -treeLayers * layerHeight);
+            
+            // 闪烁的星星
+            const starOpacity = 0.7 + 0.3 * Math.sin(Date.now() * 0.005);
+            
+            // 绘制星星
+            treeCtx.fillStyle = `rgba(255, 255, 150, ${starOpacity})`;
+            treeCtx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+                const radius = 20;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                
+                if (i === 0) treeCtx.moveTo(x, y);
+                else treeCtx.lineTo(x, y);
+                
+                const innerAngle = angle + Math.PI / 5;
+                const innerRadius = 10;
+                const innerX = Math.cos(innerAngle) * innerRadius;
+                const innerY = Math.sin(innerAngle) * innerRadius;
+                treeCtx.lineTo(innerX, innerY);
+            }
+            treeCtx.closePath();
+            treeCtx.fill();
+            
+            // 星星光芒
+            treeCtx.strokeStyle = `rgba(255, 255, 200, ${starOpacity * 0.7})`;
+            treeCtx.lineWidth = 3;
+            for (let i = 0; i < 8; i++) {
+                const angle = (i * Math.PI) / 4;
+                const length = 35;
+                treeCtx.beginPath();
+                treeCtx.moveTo(0, 0);
+                treeCtx.lineTo(Math.cos(angle) * length, Math.sin(angle) * length);
+                treeCtx.stroke();
+            }
+            
+            treeCtx.restore();
+            treeCtx.restore();
+            
+            // 绘制树下礼物
+            drawGifts(centerX, centerY + 270);
+        }
+        
+        // 绘制礼物盒
+        function drawGifts(centerX, baseY) {
+            const giftColors = colorSchemes[currentColorScheme];
+            
+            // 绘制多个礼物盒
+            for (let i = 0; i < 5; i++) {
+                const x = centerX - 200 + i * 100;
+                const y = baseY + 10;
+                const width = 60;
+                const height = 50;
+                
+                // 礼物盒主体
+                treeCtx.fillStyle = giftColors[i % giftColors.length];
+                treeCtx.fillRect(x - width/2, y, width, height);
+                
+                // 礼物盒盖子
+                treeCtx.fillStyle = giftColors[(i + 1) % giftColors.length];
+                treeCtx.fillRect(x - width/2, y - 15, width, 15);
+                
+                // 礼物带
+                treeCtx.fillStyle = '#ffff00';
+                treeCtx.fillRect(x - 6, y, 12, height);
+                treeCtx.fillRect(x - width/2, y + height/2 - 6, width, 12);
+                
+                // 阴影和高光
+                treeCtx.strokeStyle = '#000000';
+                treeCtx.lineWidth = 2;
+                treeCtx.strokeRect(x - width/2, y, width, height);
+                treeCtx.strokeRect(x - width/2, y - 15, width, 15);
+                
+                // 高光
+                treeCtx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                treeCtx.lineWidth = 1;
+                treeCtx.strokeRect(x - width/2 + 2, y + 2, width - 4, height - 4);
+            }
+        }
+        
+        // 性能监控
+        function updateFPS() {
+            const now = performance.now();
+            frameCount++;
+            
+            if (now >= lastFrameTime + 1000) {
+                fps = Math.round((frameCount * 1000) / (now - lastFrameTime));
+                frameCount = 0;
+                lastFrameTime = now;
+                
+                fpsCounter.textContent = fps;
+            }
+        }
+        
+        // 动画循环
+        function animate() {
+            // 更新FPS
+            updateFPS();
+            
+            // 绘制背景
+            drawBackground();
+            
+            // 清除粒子画布（根据轨迹设置）
+            if (!trailsEnabled || particleEffect !== 'sparkle') {
+                particleCtx.clearRect(0, 0, particleCanvas.width, particleCanvas.height);
+            } else {
+                // 对于轨迹效果，使用半透明清除
+                particleCtx.fillStyle = 'rgba(5, 25, 40, 0.1)';
+                particleCtx.fillRect(0, 0, particleCanvas.width, particleCanvas.height);
+            }
+            
+            // 更新和绘制所有粒子
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                
+                // 碰撞检测
+                if (collisionEnabled) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        particles[i].checkCollision(particles[j]);
+                    }
+                }
+                
+                particles[i].draw(particleCtx);
+            }
+            
+            // 绘制圣诞树
+            drawTree();
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // 初始化并开始动画
+        initParticles();
+        animate();
+        
+        // 初始化百分比显示
+        countPercent.textContent = Math.round((particleCount / 2000) * 100) + '%';
+        speedPercent.textContent = Math.round((particleSpeed / 2.0) * 100) + '%';
+        sizePercent.textContent = Math.round((particleSize / 5.0) * 100) + '%';
+        interactionPercent.textContent = Math.round((interactionStrength / 3.0) * 100) + '%';
+        currentParticles.textContent = particleCount;
+        
+        // 键盘快捷键
+        document.addEventListener('keydown', (e) => {
+            switch(e.key) {
+                case '1':
+                    setParticleEffect('lights');
+                    break;
+                case '2':
+                    setParticleEffect('snow');
+                    break;
+                case '3':
+                    setParticleEffect('stars');
+                    break;
+                case '4':
+                    setParticleEffect('sparkle');
+                    break;
+                case '5':
+                    setParticleEffect('nebula');
+                    break;
+                case '6':
+                    setParticleEffect('aurora');
+                    break;
+                case 'f':
+                case 'F':
+                    toggleFullscreen();
+                    break;
+                case ' ':
+                    // 空格键重置视角
+                    cameraRotation = { x: 0, y: 0, z: 0 };
+                    cameraDistance = 300;
+                    break;
+            }
+        });
+    </script>
+</body>
+</html>
