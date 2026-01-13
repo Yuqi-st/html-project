@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>交互式烟花绽放模拟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #000428, #004e92);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        header {
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+        }
+        
+        h1 {
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            background: linear-gradient(45deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 0 15px rgba(255, 255, 255, 0.1);
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #a0d2ff;
+            margin-bottom: 10px;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1200px;
+            padding: 20px;
+        }
+        
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 600px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+            margin-bottom: 20px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        #fireworksCanvas {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, #0a1831 0%, #000428 100%);
+        }
+        
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            width: 100%;
+            background-color: rgba(0, 20, 40, 0.8);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .control-group {
+            flex: 1;
+            min-width: 250px;
+        }
+        
+        .control-group h3 {
+            color: #48dbfb;
+            margin-bottom: 15px;
+            font-size: 1.4rem;
+            border-bottom: 2px solid rgba(72, 219, 251, 0.3);
+            padding-bottom: 8px;
+        }
+        
+        .control {
+            margin-bottom: 15px;
+        }
+        
+        .control label {
+            display: block;
+            margin-bottom: 8px;
+            color: #a0d2ff;
+            font-size: 1rem;
+        }
+        
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        input[type="range"] {
+            flex: 1;
+            height: 8px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+            appearance: none;
+
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #48dbfb;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(72, 219, 251, 0.8);
+        }
+        
+        .value-display {
+            width: 50px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 5px;
+            border-radius: 5px;
+            color: #ffd166;
+            font-weight: bold;
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(45deg, #ff6b6b, #ff9f43);
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(255, 107, 107, 0.4);
+        }
+        
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(255, 107, 107, 0.6);
+        }
+        
+        button:active {
+            transform: translateY(1px);
+        }
+        
+        .interaction-hint {
+            background-color: rgba(0, 20, 40, 0.8);
+            border-radius: 15px;
+            padding: 20px;
+            width: 100%;
+            margin-top: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .interaction-hint h3 {
+            color: #feca57;
+            margin-bottom: 15px;
+            font-size: 1.4rem;
+        }
+        
+        .hint-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+        }
+        
+        .hint-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(254, 202, 87, 0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-size: 1.2rem;
+        }
+        
+        footer {
+            margin-top: 20px;
+            padding: 20px;
+            text-align: center;
+            color: #a0d2ff;
+            width: 100%;
+            font-size: 0.9rem;
+        }
+        
+        .firework-counter {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-size: 1.2rem;
+            color: #ffd166;
+            z-index: 5;
+            border: 1px solid rgba(255, 209, 102, 0.3);
+        }
+        
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .canvas-container {
+                height: 400px;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            .control-group {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>交互式烟花绽放模拟</h1>
+        <p class="subtitle">使用鼠标、触摸或手势控制烟花绽放 - 拖动鼠标调整绽放强度</p>
+    </header>
+    
+    <div class="container">
+        <div class="canvas-container">
+            <div class="firework-counter">烟花数量: <span id="fireworkCount">0</span></div>
+            <canvas id="fireworksCanvas"></canvas>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <h3>烟花控制</h3>
+                
+                <div class="control">
+                    <label>绽放强度: <span id="intensityValue">50</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="intensitySlider" min="10" max="100" value="50" class="slider">
+                        <div class="value-display" id="intensityDisplay">50</div>
+                    </div>
+                </div>
+                
+                <div class="control">
+                    <label>粒子数量: <span id="particleValue">150</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="particleSlider" min="50" max="500" value="150" class="slider">
+                        <div class="value-display" id="particleDisplay">150</div>
+                    </div>
+                </div>
+                
+                <div class="control">
+                    <label>烟花大小: <span id="sizeValue">5</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="sizeSlider" min="1" max="15" value="5" class="slider">
+                        <div class="value-display" id="sizeDisplay">5</div>
+                    </div>
+                </div>
+                
+                <div class="buttons">
+                    <button id="launchBtn">发射烟花</button>
+                    <button id="autoLaunchBtn">自动发射</button>
+                    <button id="clearBtn">清除烟花</button>
+                </div>
+            </div>
+            
+            <div class="control-group">
+                <h3>视觉效果</h3>
+                
+                <div class="control">
+                    <label>颜色模式:</label>
+                    <div class="buttons">
+                        <button id="colorRandomBtn">随机颜色</button>
+                        <button id="colorThemeBtn">主题颜色</button>
+                        <button id="colorRainbowBtn">彩虹色</button>
+                    </div>
+                </div>
+                
+                <div class="control">
+                    <label>拖尾效果: <span id="trailValue">0.95</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="trailSlider" min="85" max="99" value="95" class="slider">
+                        <div class="value-display" id="trailDisplay">0.95</div>
+                    </div>
+                </div>
+                
+                <div class="control">
+                    <label>重力效果: <span id="gravityValue">0.1</span></label>
+                    <div class="slider-container">
+                        <input type="range" id="gravitySlider" min="0" max="30" value="10" class="slider">
+                        <div class="value-display" id="gravityDisplay">0.1</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="interaction-hint">
+            <h3>交互方式</h3>
+            <div class="hint-item">
+                <div class="hint-icon">🎆</div>
+                <div><strong>点击/触摸</strong> - 在任意位置发射烟花</div>
+            </div>
+            <div class="hint-item">
+                <div class="hint-icon">🖱️</div>
+                <div><strong>拖动鼠标</strong> - 控制烟花绽放方向和强度（拖动越快绽放越强）</div>
+            </div>
+            <div class="hint-item">
+                <div class="hint-icon">👆</div>
+                <div><strong>双指捏合/展开</strong> - 控制烟花大小（触摸屏设备）</div>
+            </div>
+            <div class="hint-item">
+                <div class="hint-icon">🎨</div>
+                <div><strong>鼠标滚轮</strong> - 调整烟花粒子数量</div>
+            </div>
+        </div>
+    </div>
+    
+    <footer>
+        <p>交互式烟花绽放模拟 | 使用HTML5 Canvas和JavaScript制作 | 尽情享受烟花盛宴！</p>
+    </footer>
+
+    <script>
+        // 获取Canvas元素和上下文
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // 设置Canvas尺寸为容器大小
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        // 烟花粒子系统
+        let particles = [];
+        let fireworks = [];
+        let autoLaunch = false;
+        let autoLaunchInterval;
+        let colorMode = 'theme'; // 'random', 'theme', 'rainbow'
+        let lastMousePosition = { x: 0, y: 0 };
+        let dragVelocity = { x: 0, y: 0 };
+        let lastDragTime = 0;
+        let initialPinchDistance = null;
+        
+        // 获取DOM元素
+        const fireworkCountElement = document.getElementById('fireworkCount');
+        const intensitySlider = document.getElementById('intensitySlider');
+        const intensityDisplay = document.getElementById('intensityDisplay');
+        const intensityValue = document.getElementById('intensityValue');
+        const particleSlider = document.getElementById('particleSlider');
+        const particleDisplay = document.getElementById('particleDisplay');
+        const particleValue = document.getElementById('particleValue');
+        const sizeSlider = document.getElementById('sizeSlider');
+        const sizeDisplay = document.getElementById('sizeDisplay');
+        const sizeValue = document.getElementById('sizeValue');
+        const trailSlider = document.getElementById('trailSlider');
+        const trailDisplay = document.getElementById('trailDisplay');
+        const trailValue = document.getElementById('trailValue');
+        const gravitySlider = document.getElementById('gravitySlider');
+        const gravityDisplay = document.getElementById('gravityDisplay');
+        const gravityValue = document.getElementById('gravityValue');
+        
+        const launchBtn = document.getElementById('launchBtn');
+        const autoLaunchBtn = document.getElementById('autoLaunchBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const colorRandomBtn = document.getElementById('colorRandomBtn');
+        const colorThemeBtn = document.getElementById('colorThemeBtn');
+        const colorRainbowBtn = document.getElementById('colorRainbowBtn');
+        
+        // 更新显示值
+        function updateDisplayValues() {
+            intensityDisplay.textContent = intensitySlider.value;
+            intensityValue.textContent = intensitySlider.value;
+            particleDisplay.textContent = particleSlider.value;
+            particleValue.textContent = particleSlider.value;
+            sizeDisplay.textContent = sizeSlider.value;
+            sizeValue.textContent = sizeSlider.value;
+            
+            const trailVal = (trailSlider.value / 100).toFixed(2);
+            trailDisplay.textContent = trailVal;
+            trailValue.textContent = trailVal;
+            
+            const gravityVal = (gravitySlider.value / 100).toFixed(2);
+            gravityDisplay.textContent = gravityVal;
+            gravityValue.textContent = gravityVal;
+        }
+        
+        // 初始更新显示值
+        updateDisplayValues();
+        
+        // 监听滑块变化
+        intensitySlider.addEventListener('input', updateDisplayValues);
+        particleSlider.addEventListener('input', updateDisplayValues);
+        sizeSlider.addEventListener('input', updateDisplayValues);
+        trailSlider.addEventListener('input', updateDisplayValues);
+        gravitySlider.addEventListener('input', updateDisplayValues);
+        
+        // 颜色按钮事件
+        colorRandomBtn.addEventListener('click', () => colorMode = 'random');
+        colorThemeBtn.addEventListener('click', () => colorMode = 'theme');
+        colorRainbowBtn.addEventListener('click', () => colorMode = 'rainbow');
+        
+        // 烟花粒子类
+        class Particle {
+            constructor(x, y, color, velocityX, velocityY, size) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.velocityX = velocityX;
+                this.velocityY = velocityY;
+                this.size = size;
+                this.alpha = 1;
+                this.gravity = gravitySlider.value / 100;
+                this.decay = 0.015;
+                this.friction = trailSlider.value / 100;
+            }
+            
+            update() {
+                this.velocityX *= this.friction;
+                this.velocityY *= this.friction;
+                this.velocityY += this.gravity;
+                
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+                
+                this.alpha -= this.decay;
+                this.size *= 0.99;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        // 烟花类
+        class Firework {
+            constructor(x, y, intensity = 50, particleCount = 150, size = 5, colorMode = 'theme') {
+                this.x = x;
+                this.y = y;
+                this.intensity = intensity;
+                this.particleCount = particleCount;
+                this.size = size;
+                this.colorMode = colorMode;
+                this.particles = [];
+                this.exploded = false;
+                
+                // 创建上升的轨迹
+                this.rocket = {
+                    x: x,
+                    y: canvas.height,
+                    velocityY: -Math.random() * 15 - 10,
+                    size: 3,
+                    color: this.getColor(0),
+                    alpha: 1
+                };
+                
+                // 计算爆炸高度
+                this.explosionHeight = y;
+            }
+            
+            getColor(hueOffset = 0) {
+                if (this.colorMode === 'random') {
+                    return `hsl(${Math.random() * 360}, 100%, 60%)`;
+                } else if (this.colorMode === 'rainbow') {
+                    return `hsl(${(Date.now() / 20 + hueOffset) % 360}, 100%, 60%)`;
+                } else {
+                    // 主题颜色：蓝、紫、红、橙、黄
+                    const themeColors = [
+                        '#48dbfb', '#ff6b6b', '#ff9ff3', '#feca57', '#1dd1a1'
+                    ];
+                    return themeColors[Math.floor(Math.random() * themeColors.length)];
+                }
+            }
+            
+            explode() {
+                // 计算基于强度的速度因子
+                const speedFactor = this.intensity / 25;
+                
+                for (let i = 0; i < this.particleCount; i++) {
+                    // 创建粒子
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 5 * speedFactor + 2;
+                    const velocityX = Math.cos(angle) * speed;
+                    const velocityY = Math.sin(angle) * speed;
+                    
+                    // 添加随机性
+                    const color = this.getColor(i * 10);
+                    const size = Math.random() * this.size + 1;
+                    
+                    this.particles.push(new Particle(
+                        this.x, 
+                        this.y, 
+                        color, 
+                        velocityX, 
+                        velocityY, 
+                        size
+                    ));
+                }
+                
+                this.exploded = true;
+                // 播放爆炸音效（模拟）
+                this.playExplosionSound();
+            }
+            
+            playExplosionSound() {
+                // 创建音效上下文
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                // 设置爆炸音效
+                oscillator.frequency.setValueAtTime(100, audioContext.currentTime);
+                oscillator.frequency.exponentialRampToValueAtTime(50, audioContext.currentTime + 0.5);
+                
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                
+                oscillator.start();
+                oscillator.stop(audioContext.currentTime + 0.5);
+            }
+            
+            update() {
+                if (!this.exploded) {
+                    // 更新火箭位置
+                    this.rocket.y += this.rocket.velocityY;
+                    this.rocket.velocityY += 0.2; // 重力
+                    
+                    // 如果火箭到达爆炸高度或速度变慢，则爆炸
+                    if (this.rocket.y <= this.explosionHeight || this.rocket.velocityY >= -1) {
+                        this.explode();
+                    }
+                }
+                
+                // 更新所有粒子
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    this.particles[i].update();
+                    
+                    // 移除完全消失的粒子
+                    if (this.particles[i].alpha <= 0.05 || this.particles[i].size <= 0.1) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+            }
+            
+            draw() {
+                if (!this.exploded) {
+                    // 绘制火箭
+                    ctx.save();
+                    ctx.globalAlpha = this.rocket.alpha;
+                    ctx.fillStyle = this.rocket.color;
+                    ctx.beginPath();
+                    ctx.arc(this.rocket.x, this.rocket.y, this.rocket.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // 绘制火箭尾迹
+                    ctx.beginPath();
+                    ctx.moveTo(this.rocket.x, this.rocket.y + this.rocket.size);
+                    ctx.lineTo(this.rocket.x, this.rocket.y + 15);
+                    ctx.strokeStyle = this.rocket.color;
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                
+                // 绘制所有粒子
+                this.particles.forEach(particle => particle.draw());
+            }
+            
+            isDone() {
+                return this.exploded && this.particles.length === 0;
+            }
+        }
+        
+        // 发射烟花
+        function launchFirework(x, y, intensity = null, particleCount = null, size = null) {
+            const fireworkIntensity = intensity !== null ? intensity : parseInt(intensitySlider.value);
+            const fireworkParticleCount = particleCount !== null ? particleCount : parseInt(particleSlider.value);
+            const fireworkSize = size !== null ? size : parseInt(sizeSlider.value);
+            
+            const firework = new Firework(
+                x, 
+                y, 
+                fireworkIntensity, 
+                fireworkParticleCount, 
+                fireworkSize, 
+                colorMode
+            );
+            
+            fireworks.push(firework);
+            updateFireworkCount();
+        }
+        
+        // 更新烟花数量显示
+        function updateFireworkCount() {
+            fireworkCountElement.textContent = fireworks.length;
+        }
+        
+        // 清除所有烟花
+        function clearFireworks() {
+            fireworks = [];
+            updateFireworkCount();
+        }
+        
+        // 动画循环
+        function animate() {
+            // 使用拖尾效果清除画布
+            ctx.fillStyle = `rgba(10, 24, 49, ${1 - (trailSlider.value / 100)})`;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // 添加星星背景
+            drawStars();
+            
+            // 更新和绘制所有烟花
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                fireworks[i].update();
+                fireworks[i].draw();
+                
+                // 移除已完成的烟花
+                if (fireworks[i].isDone()) {
+                    fireworks.splice(i, 1);
+                    updateFireworkCount();
+                }
+            }
+            
+            // 绘制当前拖动速度指示器（如果正在拖动）
+            if (dragVelocity.x !== 0 || dragVelocity.y !== 0) {
+                drawDragIndicator();
+            }
+            
+            requestAnimationFrame(animate);
+        }
+        
+        // 绘制星星背景
+        function drawStars() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            for (let i = 0; i < 100; i++) {
+                const x = (i * 13.7) % canvas.width;
+                const y = (i * 7.3) % canvas.height;
+                const size = Math.sin(Date.now() / 1000 + i) * 0.5 + 1;
+                
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        // 绘制拖动指示器
+        function drawDragIndicator() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            
+            // 计算速度大小
+            const speed = Math.sqrt(dragVelocity.x * dragVelocity.x + dragVelocity.y * dragVelocity.y);
+            const maxSpeed = 50;
+            const normalizedSpeed = Math.min(speed / maxSpeed, 1);
+            
+            // 绘制速度指示器圆环
+            ctx.save();
+            ctx.globalAlpha = 0.7;
+            ctx.strokeStyle = `hsl(${normalizedSpeed * 120}, 100%, 60%)`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 30 + normalizedSpeed * 50, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // 绘制方向箭头
+            if (speed > 5) {
+                const angle = Math.atan2(dragVelocity.y, dragVelocity.x);
+                const arrowLength = 20 + normalizedSpeed * 30;
+                
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle);
+                
+                ctx.fillStyle = `hsl(${normalizedSpeed * 120}, 100%, 60%)`;
+                ctx.beginPath();
+                ctx.moveTo(arrowLength, 0);
+                ctx.lineTo(arrowLength - 10, -7);
+                ctx.lineTo(arrowLength - 10, 7);
+                ctx.closePath();
+                ctx.fill();
+                
+                // 绘制强度文本
+                ctx.rotate(-angle);
+                ctx.font = 'bold 16px Arial';
+                ctx.fillStyle = `hsl(${normalizedSpeed * 120}, 100%, 60%)`;
+                ctx.textAlign = 'center';
+                ctx.fillText(`强度: ${Math.round(normalizedSpeed * 100)}%`, 0, -40);
+            }
+            
+            ctx.restore();
+            
+            // 逐渐减小速度值
+            dragVelocity.x *= 0.95;
+            dragVelocity.y *= 0.95;
+            
+            if (Math.abs(dragVelocity.x) < 0.1 && Math.abs(dragVelocity.y) < 0.1) {
+                dragVelocity.x = 0;
+                dragVelocity.y = 0;
+            }
+        }
+        
+        // 事件监听器
+        // 点击发射烟花
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            launchFirework(x, y);
+        });
+        
+        // 触摸事件
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            
+            lastMousePosition = { x, y };
+            lastDragTime = Date.now();
+            
+            // 如果有多点触摸，记录初始距离
+            if (e.touches.length >= 2) {
+                const touch1 = e.touches[0];
+                const touch2 = e.touches[1];
+                initialPinchDistance = Math.hypot(
+                    touch2.clientX - touch1.clientX,
+                    touch2.clientY - touch1.clientY
+                );
+            }
+        });
+        
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            const x = touch.clientX - rect.left;
+            const y = touch.clientY - rect.top;
+            
+            // 计算拖动速度
+            const currentTime = Date.now();
+            const deltaTime = currentTime - lastDragTime;
+            
+            if (deltaTime > 0) {
+                dragVelocity.x = (x - lastMousePosition.x) / deltaTime * 100;
+                dragVelocity.y = (y - lastMousePosition.y) / deltaTime * 100;
+            }
+            
+            lastMousePosition = { x, y };
+            lastDragTime = currentTime;
+            
+            // 处理双指捏合手势
+            if (e.touches.length >= 2 && initialPinchDistance !== null) {
+                const touch1 = e.touches[0];
+                const touch2 = e.touches[1];
+                const currentDistance = Math.hypot(
+                    touch2.clientX - touch1.clientX,
+                    touch2.clientY - touch1.clientY
+                );
+                
+                // 根据捏合距离调整烟花大小
+                const sizeChange = (currentDistance - initialPinchDistance) / 10;
+                const newSize = Math.max(1, Math.min(15, parseInt(sizeSlider.value) + sizeChange));
+                sizeSlider.value = newSize;
+                updateDisplayValues();
+                
+                initialPinchDistance = currentDistance;
+            }
+        });
+        
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            
+            // 如果触摸结束且之前有拖动速度，则发射烟花
+            if (Math.abs(dragVelocity.x) > 5 || Math.abs(dragVelocity.y) > 5) {
+                const rect = canvas.getBoundingClientRect();
+                const touch = e.changedTouches[0];
+                const x = touch.clientX - rect.left;
+                const y = touch.clientY - rect.top;
+                
+                // 根据拖动速度计算强度
+                const speed = Math.sqrt(dragVelocity.x * dragVelocity.x + dragVelocity.y * dragVelocity.y);
+                const intensity = Math.min(100, Math.max(10, speed));
+                
+                launchFirework(x, y, intensity);
+            }
+            
+            initialPinchDistance = null;
+        });
+        
+        // 鼠标拖动事件
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            lastMousePosition = { x, y };
+            lastDragTime = Date.now();
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            if (e.buttons !== 1) return; // 只在鼠标按下时处理
+            
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // 计算拖动速度
+            const currentTime = Date.now();
+            const deltaTime = currentTime - lastDragTime;
+            
+            if (deltaTime > 0) {
+                dragVelocity.x = (x - lastMousePosition.x) / deltaTime * 100;
+                dragVelocity.y = (y - lastMousePosition.y) / deltaTime * 100;
+            }
+            
+            lastMousePosition = { x, y };
+            lastDragTime = currentTime;
+        });
+        
+        canvas.addEventListener('mouseup', (e) => {
+            // 如果鼠标释放时有拖动速度，则发射烟花
+            if (Math.abs(dragVelocity.x) > 5 || Math.abs(dragVelocity.y) > 5) {
+                const rect = canvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                // 根据拖动速度计算强度
+                const speed = Math.sqrt(dragVelocity.x * dragVelocity.x + dragVelocity.y * dragVelocity.y);
+                const intensity = Math.min(100, Math.max(10, speed));
+                
+                launchFirework(x, y, intensity);
+            }
+        });
+        
+        // 鼠标滚轮调整粒子数量
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            
+            let newParticleCount = parseInt(particleSlider.value);
+            if (e.deltaY < 0) {
+                newParticleCount += 25; // 向上滚动增加粒子数量
+            } else {
+                newParticleCount -= 25; // 向下滚动减少粒子数量
+            }
+            
+            // 限制范围
+            newParticleCount = Math.max(50, Math.min(500, newParticleCount));
+            particleSlider.value = newParticleCount;
+            updateDisplayValues();
+        });
+        
+        // 按钮事件
+        launchBtn.addEventListener('click', () => {
+            const x = Math.random() * canvas.width;
+            const y = Math.random() * canvas.height * 0.5 + canvas.height * 0.2;
+            launchFirework(x, y);
+        });
+        
+        autoLaunchBtn.addEventListener('click', () => {
+            autoLaunch = !autoLaunch;
+            
+            if (autoLaunch) {
+                autoLaunchBtn.textContent = '停止自动发射';
+                autoLaunchInterval = setInterval(() => {
+                    const x = Math.random() * canvas.width;
+                    const y = Math.random() * canvas.height * 0.5 + canvas.height * 0.2;
+                    launchFirework(x, y);
+                }, 1000);
+            } else {
+                autoLaunchBtn.textContent = '自动发射';
+                clearInterval(autoLaunchInterval);
+            }
+        });
+        
+        clearBtn.addEventListener('click', clearFireworks);
+        
+        // 初始烟花效果
+        setTimeout(() => {
+            launchFirework(canvas.width * 0.3, canvas.height * 0.4, 70, 200, 6);
+            setTimeout(() => {
+                launchFirework(canvas.width * 0.7, canvas.height * 0.5, 60, 180, 5);
+                setTimeout(() => {
+                    launchFirework(canvas.width * 0.5, canvas.height * 0.3, 80, 250, 7);
+                }, 300);
+            }, 400);
+        }, 500);
+        
+        // 启动动画
+        animate();
+    </script>
+</body>
+</html>

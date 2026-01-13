@@ -1,0 +1,499 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎆 交互式烟花秀 🎆</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: linear-gradient(to bottom, #0a0a1a, #1a1a3a, #0a0a2a);
+            font-family: 'Microsoft YaHei', sans-serif;
+        }
+
+        #fireworksCanvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        #controls {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            z-index: 100;
+            transition: opacity 0.3s;
+        }
+
+        #controls h3 {
+            margin-bottom: 10px;
+            color: #ffd700;
+            font-size: 16px;
+        }
+
+        #controls p {
+            margin: 5px 0;
+            opacity: 0.9;
+        }
+
+        #controls span {
+            color: #4ecdc4;
+            font-weight: bold;
+        }
+
+        #stats {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            color: white;
+            font-size: 12px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #typeIndicator {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 16px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 25px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        #typeIndicator.show {
+            opacity: 1;
+        }
+
+        .hidden {
+            opacity: 0.3;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="fireworksCanvas"></canvas>
+    
+    <div id="controls">
+        <h3>🎆 烟花控制面板</h3>
+        <p><span>点击</span> 发射烟花</p>
+        <p><span>移动</span> 控制绽放程度</p>
+        <p><span>滚轮</span> 调整烟花大小</p>
+        <p><span>空格</span> 齐射模式</p>
+        <p><span>1-4</span> 切换烟花类型</p>
+        <p><span>P</span> 暂停/继续</p>
+        <p><span>C</span> 清除屏幕</p>
+    </div>
+    
+    <div id="stats">
+        <p>粒子数: <span id="particleCount">0</span></p>
+        <p>烟花数: <span id="fireworkCount">0</span></p>
+    </div>
+    
+    <div id="typeIndicator">当前类型: 标准型</div>
+
+    <script>
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+        const particleCountEl = document.getElementById('particleCount');
+        const fireworkCountEl = document.getElementById('fireworkCount');
+        const typeIndicator = document.getElementById('typeIndicator');
+
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        let fireworks = [];
+        let particles = [];
+        let isPaused = false;
+        let fireworkType = 0;
+        const fireworkTypes = ['标准型', '流星型', '闪烁型', '螺旋型'];
+        let globalScale = 1;
+        let mouseX = width / 2;
+        let mouseY = height / 2;
+        let mouseSpeed = 0;
+        let lastMouseX = mouseX;
+        let lastMouseY = mouseY;
+
+        class Firework {
+            constructor(x, y, targetX, targetY, type) {
+                this.x = x;
+                this.y = y;
+                this.startX = x;
+                this.startY = height;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.type = type;
+                this.speed = 15;
+                this.angle = Math.atan2(targetY - y, targetX - x);
+                this.velocity = {
+                    x: Math.cos(this.angle) * this.speed,
+                    y: Math.sin(this.angle) * this.speed - 8
+                };
+                this.gravity = 0.15;
+                this.trail = [];
+                this.exploded = false;
+                this.color = this.getRandomColor();
+                this.hue = Math.random() * 360;
+            }
+
+            getRandomColor() {
+                const colors = [
+                    '#ff4757', '#ff6b81', '#ffa502', '#ff7f50',
+                    '#f39c12', '#e74c3c', '#9b59b6', '#3498db',
+                    '#1abc9c', '#2ecc71', '#f1c40f', '#e67e22'
+                ];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+
+            update() {
+                if (this.exploded) return false;
+
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > 10) this.trail.shift();
+
+                this.velocity.y += this.gravity;
+                this.x += this.velocity.x;
+                this.y += this.velocity.y;
+
+                if (this.y <= this.targetY || this.velocity.y >= 0) {
+                    this.explode();
+                    return false;
+                }
+                return true;
+            }
+
+            explode() {
+                this.exploded = true;
+                const particleCount = Math.floor(100 * globalScale);
+                const explosionType = this.type;
+
+                switch (explosionType) {
+                    case 0: // 标准型
+                        this.explodeStandard(particleCount);
+                        break;
+                    case 1: // 流星型
+                        this.explodeMeteor(particleCount);
+                        break;
+                    case 2: // 闪烁型
+                        this.explodeTwinkle(particleCount);
+                        break;
+                    case 3: // 螺旋型
+                        this.explodeSpiral(particleCount);
+                        break;
+                }
+            }
+
+            explodeStandard(count) {
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+                    const speed = (Math.random() * 5 + 3) * globalScale;
+                    particles.push(new Particle(this.x, this.y, angle, speed, this.hue, 0));
+                }
+            }
+
+            explodeMeteor(count) {
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.3;
+                    const speed = (Math.random() * 4 + 2) * globalScale;
+                    particles.push(new Particle(this.x, this.y, angle, speed, this.hue, 1));
+                }
+            }
+
+            explodeTwinkle(count) {
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (Math.random() * 5 + 2) * globalScale;
+                    particles.push(new Particle(this.x, this.y, angle, speed, this.hue, 2));
+                }
+            }
+
+            explodeSpiral(count) {
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 / count) * i;
+                    const speed = (Math.random() * 3 + 4) * globalScale;
+                    particles.push(new Particle(this.x, this.y, angle, speed, this.hue, 3, i));
+                }
+            }
+
+            draw() {
+                if (this.exploded) return;
+
+                ctx.beginPath();
+                ctx.moveTo(this.x - this.velocity.x * 2, this.y - this.velocity.y * 2);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff';
+                ctx.fill();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, angle, speed, hue, type, index = 0) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.index = index;
+                this.velocity = {
+                    x: Math.cos(angle) * speed,
+                    y: Math.sin(angle) * speed
+                };
+                this.hue = hue;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.015 + 0.01;
+                this.gravity = 0.08;
+                this.friction = 0.98;
+                this.size = Math.random() * 3 + 2;
+                this.blinkSpeed = Math.random() * 0.2 + 0.1;
+                this.blinkOffset = Math.random() * Math.PI * 2;
+                this.life = 1;
+                this.spiralAngle = index * 0.1;
+                this.spiralRadius = 0;
+            }
+
+            update() {
+                this.life -= this.decay;
+                if (this.life <= 0) return false;
+
+                this.velocity.x *= this.friction;
+                this.velocity.y *= this.friction;
+                this.velocity.y += this.gravity;
+
+                if (this.type === 1) {
+                    this.velocity.x *= 1.02;
+                }
+
+                if (this.type === 3) {
+                    this.spiralAngle += 0.1;
+                    this.spiralRadius += 0.5;
+                    const spiralX = Math.cos(this.spiralAngle) * this.spiralRadius;
+                    const spiralY = Math.sin(this.spiralAngle) * this.spiralRadius;
+                    this.x += this.velocity.x + spiralX * 0.1;
+                    this.y += this.velocity.y + spiralY * 0.1;
+                } else {
+                    this.x += this.velocity.x;
+                    this.y += this.velocity.y;
+                }
+
+                this.alpha = this.life;
+                return true;
+            }
+
+            draw() {
+                const blink = this.type === 2 ? 
+                    0.5 + 0.5 * Math.sin(Date.now() * this.blinkSpeed + this.blinkOffset) : 1;
+
+                ctx.save();
+                ctx.globalAlpha = this.alpha * blink;
+
+                const gradient = ctx.createRadialGradient(
+                    this.x, this.y, 0,
+                    this.x, this.y, this.size * 2
+                );
+                gradient.addColorStop(0, `hsla(${this.hue}, 100%, 70%, 1)`);
+                gradient.addColorStop(0.4, `hsla(${this.hue}, 100%, 50%, ${this.alpha * 0.8})`);
+                gradient.addColorStop(1, `hsla(${this.hue}, 100%, 30%, 0)`);
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * 2, 0, Math.PI * 2);
+                ctx.fillStyle = gradient;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * 0.5, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${this.hue}, 100%, 90%, ${this.alpha})`;
+                ctx.fill();
+
+                ctx.restore();
+            }
+        }
+
+        function createFirework(x, y) {
+            const adjustedScale = globalScale * (1 + mouseSpeed * 0.01);
+            fireworks.push(new Firework(x, height, x, y - 100, fireworkType));
+        }
+
+        function createSalute() {
+            const count = 5 + Math.floor(Math.random() * 5);
+            for (let i = 0; i < count; i++) {
+                setTimeout(() => {
+                    const x = Math.random() * width * 0.8 + width * 0.1;
+                    const y = Math.random() * height * 0.5 + height * 0.1;
+                    fireworks.push(new Firework(x, height, x, y, fireworkType));
+                }, i * 100);
+            }
+        }
+
+        function clearScreen() {
+            fireworks = [];
+            particles = [];
+        }
+
+        function updateStats() {
+            particleCountEl.textContent = particles.length;
+            fireworkCountEl.textContent = fireworks.length;
+        }
+
+        function showTypeIndicator() {
+            typeIndicator.textContent = `当前类型: ${fireworkTypes[fireworkType]}`;
+            typeIndicator.classList.add('show');
+            setTimeout(() => typeIndicator.classList.remove('show'), 1500);
+        }
+
+        function animate() {
+            if (isPaused) {
+                requestAnimationFrame(animate);
+                return;
+            }
+
+            ctx.fillStyle = 'rgba(10, 10, 26, 0.2)';
+            ctx.fillRect(0, 0, width, height);
+
+            const starCount = 50;
+            for (let i = 0; i < starCount; i++) {
+                const x = (Math.sin(i * 567.89) * width + width) % width;
+                const y = (Math.cos(i * 123.45) * height + height) % height;
+                const size = (Math.sin(Date.now() * 0.001 + i) + 1) * 1;
+                const alpha = (Math.sin(Date.now() * 0.002 + i) + 1) * 0.5;
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.fill();
+            }
+
+            fireworks = fireworks.filter(firework => {
+                const alive = firework.update();
+                firework.draw();
+                return alive;
+            });
+
+            particles = particles.filter(particle => {
+                const alive = particle.update();
+                particle.draw();
+                return alive;
+            });
+
+            updateStats();
+            requestAnimationFrame(animate);
+        }
+
+        canvas.addEventListener('click', (e) => {
+            createFirework(e.clientX, e.clientY);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const dx = e.clientX - lastMouseX;
+            const dy = e.clientY - lastMouseY;
+            mouseSpeed = Math.sqrt(dx * dx + dy * dy);
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+
+            if (Math.random() < 0.05) {
+                createFirework(e.clientX, e.clientY - 100);
+            }
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            globalScale = Math.max(0.5, Math.min(2, globalScale - e.deltaY * 0.001));
+        });
+
+        document.addEventListener('keydown', (e) => {
+            switch (e.key) {
+                case ' ':
+                    e.preventDefault();
+                    createSalute();
+                    break;
+                case 'p':
+                case 'P':
+                    isPaused = !isPaused;
+                    break;
+                case 'c':
+                case 'C':
+                    clearScreen();
+                    break;
+                case '1':
+                    fireworkType = 0;
+                    showTypeIndicator();
+                    break;
+                case '2':
+                    fireworkType = 1;
+                    showTypeIndicator();
+                    break;
+                case '3':
+                    fireworkType = 2;
+                    showTypeIndicator();
+                    break;
+                case '4':
+                    fireworkType = 3;
+                    showTypeIndicator();
+                    break;
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            createFirework(touch.clientX, touch.clientY);
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            const touch = e.touches[0];
+            if (Math.random() < 0.1) {
+                createFirework(touch.clientX, touch.clientY - 100);
+            }
+        });
+
+        setInterval(() => {
+            if (!isPaused && Math.random() < 0.3) {
+                const x = Math.random() * width * 0.8 + width * 0.1;
+                const y = Math.random() * height * 0.4 + height * 0.1;
+                fireworks.push(new Firework(x, height, x, y, fireworkType));
+            }
+        }, 500);
+
+        document.getElementById('controls').addEventListener('mouseenter', function() {
+            this.classList.add('hidden');
+        });
+
+        document.getElementById('controls').addEventListener('mouseleave', function() {
+            this.classList.remove('hidden');
+        });
+
+        animate();
+    </script>
+</body>
+</html>

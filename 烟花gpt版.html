@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>绽放的烟花 — 交互演示</title>
+  <style>
+    html,body { height:100%; margin:0; background:#000; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft Yahei", sans-serif; color:#fff; -webkit-tap-highlight-color:transparent; }
+    canvas { display:block; width:100%; height:100%; }
+    .ui {
+      position:fixed; right:12px; top:12px; background: rgba(0,0,0,0.45); padding:10px; border-radius:10px;
+      backdrop-filter: blur(6px); box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+      max-width: 320px;
+    }
+    .ui h1 { margin:0 0 8px 0; font-size:15px; }
+    .row { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:13px; }
+    .row label { min-width:72px; }
+    input[type=range] { flex:1; }
+    button { background:#111; border:1px solid rgba(255,255,255,0.08); color:#fff; padding:6px 8px; border-radius:6px; cursor:pointer; }
+    .hint { position:fixed; left:12px; bottom:12px; background:rgba(0,0,0,0.45); padding:8px 10px; border-radius:10px; font-size:13px; }
+    .badge { display:inline-block; background:rgba(255,255,255,0.06); padding:4px 8px; border-radius:8px; margin-left:6px; font-size:12px; }
+    .small { font-size:12px; color:#ddd; opacity:0.9; }
+    .legend { margin-top:8px; font-size:12px; color:#ddd; opacity:0.9; }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <div class="ui" id="ui">
+    <h1>绽放的烟花 <span class="badge" id="fps">-- fps</span></h1>
+    <div class="row">
+      <label>绽放强度</label>
+      <input type="range" id="r_bloom" min="0.2" max="4" step="0.01" value="1.0" />
+      <div class="small" id="v_bloom">1.00</div>
+    </div>
+    <div class="row">
+      <label>粒子数</label>
+      <input type="range" id="r_count" min="20" max="600" step="1" value="120" />
+      <div class="small" id="v_count">120</div>
+    </div>
+    <div class="row">
+      <label>重力</label>
+      <input type="range" id="r_gravity" min="0" max="1.2" step="0.01" value="0.14" />
+      <div class="small" id="v_gravity">0.14</div>
+    </div>
+    <div class="row">
+      <label>拖尾</label>
+      <button id="btn_trails">开</button>
+      <label style="margin-left:8px">自动发射</label>
+      <button id="btn_auto">关</button>
+    </div>
+    <div class="row">
+      <label>声音</label>
+      <button id="btn_sound">开</button>
+      <label style="margin-left:8px">重置</label>
+      <button id="btn_reset">重置</button>
+    </div>
+    <div class="legend">
+      交互提示：点击/轻触 发射；拖拽 汽箭方向（按下→拖→松手）；
+      <br/>捏合（双指）缩放绽放强度；鼠标滚轮调节强度。可打开/关闭拖尾和声音。
+    </div>
+  </div>
+
+  <div class="hint" id="hint">准备就绪 — 点击任意处绽放烟花</div>
+
+<script>
+/*
+  绽放的烟花 — 单文件实现
+  特性:
+  - 点击/触碰 发射火箭并在目标点爆炸
+  - 拖拽以设置初速度方向（按下 - 拖动 - 松手）
+  - 双指捏合调整 "绽放强度"（控制粒子数/半径）
+  - 鼠标滚轮也可调整强度
+  - UI 提供粒子数、重力、拖尾、自动发射、声音、重置
+  - 支持高 DPI，使用 requestAnimationFrame
+*/
+
+// ==== 全局设定 ====
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', { alpha: true });
+let DPR = Math.max(1, window.devicePixelRatio || 1);
+
+function resize() {
+  DPR = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(window.innerWidth * DPR);
+  canvas.height = Math.floor(window.innerHeight * DPR);
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ==== 参数与状态 ====
+const settings = {
+  bloom: 1.0,           // 任意用户可调的放大因子（捏合/滚轮调整）
+  baseCount: 120,      // 基础粒子数（乘 bloom）
+  gravity: 0.14,
+  trails: true,
+  autoLaunch: false,
+  sound: true
+};
+
+const ui = {
+  r_bloom: document.getElementById('r_bloom'),
+  v_bloom: document.getElementById('v_bloom'),
+  r_count: document.getElementById('r_count'),
+  v_count: document.getElementById('v_count'),
+  r_gravity: document.getElementById('r_gravity'),
+  v_gravity: document.getElementById('v_gravity'),
+  btn_trails: document.getElementById('btn_trails'),
+  btn_auto: document.getElementById('btn_auto'),
+  btn_sound: document.getElementById('btn_sound'),
+  btn_reset: document.getElementById('btn_reset'),
+  fps: document.getElementById('fps'),
+  hint: document.getElementById('hint')
+};
+
+function updateUI() {
+  ui.v_bloom.textContent = settings.bloom.toFixed(2);
+  ui.r_bloom.value = settings.bloom;
+  ui.v_count.textContent = Math.round(settings.baseCount);
+  ui.r_count.value = settings.baseCount;
+  ui.v_gravity.textContent = settings.gravity.toFixed(2);
+  ui.r_gravity.value = settings.gravity;
+  ui.btn_trails.textContent = settings.trails ? '开' : '关';
+  ui.btn_auto.textContent = settings.autoLaunch ? '开' : '关';
+  ui.btn_sound.textContent = settings.sound ? '开' : '关';
+}
+updateUI();
+
+// 事件绑定 UI
+ui.r_bloom.addEventListener('input', e => {
+  settings.bloom = parseFloat(e.target.value);
+  updateUI();
+});
+ui.r_count.addEventListener('input', e => {
+  settings.baseCount = parseInt(e.target.value);
+  updateUI();
+});
+ui.r_gravity.addEventListener('input', e => {
+  settings.gravity = parseFloat(e.target.value);
+  updateUI();
+});
+ui.btn_trails.addEventListener('click', () => { settings.trails = !settings.trails; updateUI(); });
+ui.btn_auto.addEventListener('click', () => { settings.autoLaunch = !settings.autoLaunch; updateUI(); });
+ui.btn_sound.addEventListener('click', () => { settings.sound = !settings.sound; updateUI(); });
+ui.btn_reset.addEventListener('click', () => {
+  settings.bloom = 1.0; settings.baseCount = 120; settings.gravity = 0.14; settings.trails = true; settings.autoLaunch = false; settings.sound = true;
+  updateUI();
+});
+
+// ==== 声音：简单合成爆炸音和爆裂音 ====
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) { audioCtx = null; }
+  }
+  return audioCtx;
+}
+function playExplosion(volume = 0.6, freq = 120) {
+  if (!settings.sound) return;
+  const ac = ensureAudio();
+  if (!ac) return;
+  const now = ac.currentTime;
+  // 爆裂 "噪声" 瞬态
+  const bufferSize = ac.sampleRate * 0.2;
+  const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    // 粗糙的白噪 + 包络
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-5 * i / bufferSize);
+  }
+  const noise = ac.createBufferSource();
+  noise.buffer = buffer;
+  const noiseGain = ac.createGain();
+  noiseGain.gain.setValueAtTime(volume * 0.6, now);
+  noise.connect(noiseGain).connect(ac.destination);
+  noise.start(now);
+
+  // 短促的低频谐波增加冲击感
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(freq, now);
+  g.gain.setValueAtTime(volume * 0.3, now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+  osc.connect(g).connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + 0.6);
+}
+
+// ==== 粒子系统 ====
+const rockets = []; // 发射中的火箭（上升并爆炸）
+const particles = []; // 爆炸后的粒子
+
+function rand(min, max) { return Math.random() * (max - min) + min; }
+function hslToCss(h,s,l) { return `hsl(${h},${s}%,${l}%)`; }
+
+// Rocket: 从起点发射到目标点，具有速度，可在到达目标附近时触发爆炸
+class Rocket {
+  constructor(x,y, vx, vy, colorHue=rand(0,360)) {
+    this.x = x; this.y = y; this.vx = vx; this.vy = vy;
+    this.color = colorHue;
+    this.age = 0;
+    this.maxAge = rand(40, 90);
+  }
+  update() {
+    this.vy += settings.gravity * 0.03; // 轻微受重力影响以形成抛物
+    this.x += this.vx;
+    this.y += this.vy;
+    this.age++;
+    // 爆炸条件：到达顶点或寿命
+    if (this.vy > 0 || this.age > this.maxAge) {
+      this.explode();
+      return false;
+    }
+    return true;
+  }
+  explode() {
+    const hue = this.color;
+    const count = Math.max(12, Math.round(settings.baseCount * settings.bloom));
+    // 基本爆炸半径随 bloom 放大
+    const radius = rand(30, 60) * settings.bloom;
+    // 如果是"雨"式或者环形可以随机选择类型
+    const mode = Math.random();
+    for (let i = 0; i < count; i++) {
+      // 角度分布
+      const t = (i / count) * Math.PI * 2;
+      // 加入随机抖动
+      const angle = t + rand(-0.4, 0.4);
+      const speed = rand(0.6, 1.6) * (radius / 30) * (0.6 + Math.random());
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+      const p = new Particle(this.x, this.y, vx, vy, hue + rand(-20,20), rand(0.9,1.2));
+      // 一些粒子将会是“spark”更亮更快消失
+      if (Math.random() < 0.12) { p.spark = true; p.life *= 0.6; }
+      if (mode > 0.9 && i % 2 === 0) { // 某些形成环形的类型
+        p.vx *= 1.8; p.vy *= 1.8;
+      }
+      particles.push(p);
+    }
+    playExplosion(0.8, 80 + Math.random()*300);
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'white';
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 2.5, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Particle: 爆炸后的粒子
+class Particle {
+  constructor(x,y,vx,vy,hue, life=1.0) {
+    this.x = x; this.y = y;
+    this.vx = vx; this.vy = vy;
+    this.hue = hue;
+    this.life = life; // 1.0 -> 0 fade out
+    this.size = rand(1.2, 3.2);
+    this.decay = rand(0.008, 0.022);
+    this.age = 0;
+    this.spark = false;
+    // color variation
+    this.sat = rand(60,95);
+    this.light = this.spark ? rand(60,85) : rand(40,60);
+    // glow factor used when drawing
+    this.glow = rand(8, 20) * (this.spark ? 1.6 : 1.0);
+  }
+  update() {
+    // 空气阻力
+    this.vx *= 0.995;
+    this.vy *= 0.995;
+    // 受重力影响
+    this.vy += settings.gravity * 0.03;
+    // 风轻微扰动（可由设备倾斜替代）
+    this.vx += Math.sin(this.y * 0.01 + this.age * 0.01) * 0.0006;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.age += this.decay;
+    this.life -= this.decay;
+    return this.life > 0;
+  }
+  draw(ctx) {
+    const alpha = Math.max(0, Math.min(1, this.life * 1.1));
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    // 通过 radialGradient 模拟光晕
+    const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.glow);
+    g.addColorStop(0, `hsla(${this.hue}, ${this.sat}%, ${this.light}%, ${alpha})`);
+    g.addColorStop(0.2, `hsla(${this.hue}, ${this.sat}%, ${this.light-5}%, ${alpha*0.8})`);
+    g.addColorStop(1, `hsla(${this.hue}, ${this.sat}%, ${this.light-10}%, 0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.glow, 0, Math.PI*2);
+    ctx.fill();
+
+    // 中心小亮点
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = `hsl(${this.hue},${this.sat}%,${this.light}%)`;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ==== 渲染循环 ====
+let lastTime = performance.now();
+let fpsAccum = 0, fpsCnt = 0, lastFpsUpdate = performance.now();
+
+function frame(t) {
+  const dt = (t - lastTime) / 16.666; // 大概以 60FPS 为标尺
+  lastTime = t;
+
+  // 清理背景或绘制半透明矩形以实现拖尾效果
+  if (settings.trails) {
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    ctx.fillRect(0,0,canvas.width/DPR,canvas.height/DPR);
+  } else {
+    ctx.clearRect(0,0,canvas.width/DPR,canvas.height/DPR);
+  }
+
+  // 更新 rockets
+  for (let i = rockets.length - 1; i >= 0; i--) {
+    const r = rockets[i];
+    const alive = r.update();
+    r.draw(ctx);
+    if (!alive) rockets.splice(i, 1);
+  }
+
+  // update particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    if (!p.update()) particles.splice(i, 1);
+    else p.draw(ctx);
+  }
+
+  // auto launch occasional fireworks from bottom
+  if (settings.autoLaunch && Math.random() < 0.02) {
+    const x = rand(60, canvas.width/DPR - 60);
+    const y = canvas.height/DPR + 20;
+    const tx = rand(60, canvas.height/DPR*0.5);
+    launchFromTo(x, canvas.height/DPR + 10, (canvas.width/DPR)/2 + rand(-120,120), rand(0,0)); // some randomized launches
+    // small chance of cluster
+    if (Math.random() < 0.3) {
+      setTimeout(() => launchFromTo(rand(40,canvas.width/DPR-40),canvas.height/DPR+20, rand(60,canvas.height/DPR*0.6),0), 200);
+    }
+  }
+
+  // 更新 FPS 显示
+  const now = performance.now();
+  fpsAccum += 1000 / (t - (lastFpsUpdate - (fpsCnt ? 1000/(fpsAccum/fpsCnt) : 0) || 16.6));
+  fpsCnt++;
+  if (now - lastFpsUpdate > 500) {
+    const fps = Math.round(1000 / ((t - lastTime) || 16.666));
+    ui.fps.textContent = Math.round(1000 / (Math.max(1, (t - lastTime) || 16.666))) + ' fps';
+    lastFpsUpdate = now;
+    fpsAccum = 0; fpsCnt = 0;
+  }
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ==== 发射逻辑与交互 ====
+function launchFromTo(sx, sy, tx, ty, hue) {
+  // 如果提供目标y为0或负数，则随机高度
+  const targetY = (typeof ty === 'number' && ty > 0) ? ty : rand(80, Math.max(160, canvas.height/DPR*0.4));
+  // 计算必要速度近似
+  const dy = targetY - sy;
+  const vx = (tx - sx) / rand(20, 40);
+  const vy = rand(-6.0, -9.5); // 强烈向上
+  rockets.push(new Rocket(sx, sy, vx, vy, hue ?? rand(0,360)));
+}
+
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left);
+  const y = (e.clientY - rect.top);
+  // 从底部发射到点击位置
+  launchFromTo(x, canvas.height/DPR + 10, x, y);
+});
+
+let pointerDown = false;
+let dragStart = null;
+let dragId = null;
+
+// 支持 pointer events（兼容鼠标与触摸）
+canvas.addEventListener('pointerdown', e => {
+  // 阻止默认以便双指捏合能被正确处理
+  e.preventDefault();
+  canvas.setPointerCapture(e.pointerId);
+  pointerDown = true;
+  dragStart = { x: e.clientX, y: e.clientY };
+  dragId = e.pointerId;
+});
+
+canvas.addEventListener('pointermove', e => {
+  if (!pointerDown || e.pointerId !== dragId) return;
+  e.preventDefault();
+  // 可以在拖动时显示一个提示（通过 hint 文本）
+  ui.hint.textContent = '拖拽以设置初速方向，松手发射';
+});
+
+canvas.addEventListener('pointerup', e => {
+  if (e.pointerId !== dragId) return;
+  e.preventDefault();
+  canvas.releasePointerCapture(e.pointerId);
+  pointerDown = false;
+  const rect = canvas.getBoundingClientRect();
+  const sx = dragStart ? (dragStart.x - rect.left) : (e.clientX - rect.left);
+  const sy = canvas.height/DPR + 10;
+  const tx = (e.clientX - rect.left);
+  const ty = (e.clientY - rect.top);
+  // 如果拖拽距离较长，则使用向量设定更强发射
+  const dx = tx - sx;
+  const dy = ty - (dragStart ? (dragStart.y - rect.top) : ty);
+  // Use dx to slightly influence vx; main effect is target point ty
+  launchFromTo(sx, sy, tx, ty);
+  ui.hint.textContent = '已发射 — 点击/拖动以继续';
+  dragStart = null; dragId = null;
+});
+
+// 鼠标滚轮调整 bloom
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta = -e.deltaY * 0.0015;
+  settings.bloom = Math.max(0.2, Math.min(4.0, settings.bloom + delta));
+  updateUI();
+});
+
+// ==== 双指捏合手势（touch）实现 bloom 缩放 ====
+let ongoingTouches = {};
+let lastPinchDist = null;
+
+function getTouchPos(t) {
+  const rect = canvas.getBoundingClientRect();
+  return { id: t.identifier, x: t.clientX - rect.left, y: t.clientY - rect.top };
+}
+
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    lastPinchDist = null;
+  }
+  for (let t of e.changedTouches) {
+    const p = getTouchPos(t);
+    ongoingTouches[p.id] = p;
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (e.touches.length === 2) {
+    const t0 = getTouchPos(e.touches[0]);
+    const t1 = getTouchPos(e.touches[1]);
+    const dx = t0.x - t1.x, dy = t0.y - t1.y;
+    const dist = Math.hypot(dx, dy);
+    if (lastPinchDist != null) {
+      const ratio = dist / lastPinchDist;
+      if (Math.abs(ratio - 1) > 0.01) {
+        // 调整 bloom
+        settings.bloom = Math.max(0.2, Math.min(4.0, settings.bloom * ratio));
+        updateUI();
+      }
+    }
+    lastPinchDist = dist;
+  }
+  for (let t of e.changedTouches) {
+    const p = getTouchPos(t);
+    ongoingTouches[p.id] = p;
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchend', e => {
+  if (e.touches.length < 2) lastPinchDist = null;
+  for (let t of e.changedTouches) {
+    const id = t.identifier;
+    const pos = getTouchPos(t);
+    // 当是单指触摸松开时触发发射（如果不是捏合）
+    if (e.touches.length === 0 && e.changedTouches.length === 1) {
+      // 单点触发：直接在该点爆炸（从底部发射）
+      launchFromTo(pos.x, canvas.height/DPR + 10, pos.x, pos.y);
+    }
+    delete ongoingTouches[id];
+  }
+}, { passive: false });
+
+// ==== 整体性能和体验增强（基于键盘/触摸的实验功能） ====
+window.addEventListener('keydown', e => {
+  if (e.key === ' ') { // 空格清屏并触发一组大爆炸
+    particles.length = 0; rockets.length = 0;
+    for (let i = 0; i < 6; i++) {
+      const x = rand(80, canvas.width/DPR - 80), y = rand(80, canvas.height/DPR*0.45);
+      launchFromTo(x, canvas.height/DPR + 10, x, y, rand(0,360));
+    }
+  } else if (e.key === 't') {
+    settings.trails = !settings.trails; updateUI();
+  } else if (e.key === 'a') {
+    settings.autoLaunch = !settings.autoLaunch; updateUI();
+  } else if (e.key === 's') {
+    settings.sound = !settings.sound; updateUI();
+  }
+});
+
+// 简单的自动清理：若粒子过多则抑制新发射
+setInterval(() => {
+  if (particles.length > 2000) {
+    // 减少粒子数
+    particles.splice(0, Math.floor(particles.length * 0.2));
+  }
+}, 1000);
+
+// ==== 初始演示序列 ====
+function demoBurst() {
+  const cx = canvas.width/DPR/2;
+  const top = canvas.height/DPR*0.28;
+  for (let i = 0; i < 3; i++) {
+    setTimeout(() => launchFromTo(rand(80, canvas.width/DPR-80), canvas.height/DPR+10, rand(80, canvas.height/DPR*0.45), 0), i*250);
+  }
+}
+setTimeout(demoBurst, 400);
+
+// ==== 友好的提示（隐藏） ====
+setTimeout(() => { ui.hint.style.opacity = 0.9; }, 600);
+setTimeout(() => { ui.hint.style.opacity = 0.6; }, 4000);
+setTimeout(() => { ui.hint.style.opacity = 0.4; }, 9000);
+
+</script>
+</body>
+</html>
