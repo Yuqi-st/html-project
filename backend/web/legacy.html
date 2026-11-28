@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>实验助手 · 兼容工作台</title>
+  <link rel="stylesheet" href="/offline/styles.css">
+  <link rel="stylesheet" href="/workbench.css">
+  <script src="/workbench.js" defer></script>
+</head>
+<body>
+  <header class="lab-top">
+    <strong>实验助手</strong>
+    <nav aria-label="工作台导航">
+      <button type="button" id="labs-link" class="text-button" hidden>实验列表</button>
+      <a href="/offline/index.html" class="text-button">离线练习</a>
+      <button type="button" id="logout" class="text-button" hidden>退出登录</button>
+    </nav>
+  </header>
+  <main class="lab-main">
+    <p id="notice" role="status" class="lab-notice" hidden></p>
+    <section id="sign-in" hidden>
+      <div class="lab-intro">
+        <h1>我的实验工作台</h1>
+        <p>按步骤完成实验，保存每次复测的原始证据。</p>
+      </div>
+      <form id="auth" class="lab-panel lab-form">
+        <h2>学生登录</h2>
+        <label>用户名 <input class="practice-input" name="username" autocomplete="username" minlength="3" maxlength="40" pattern="[a-zA-Z0-9_\-]+" required></label>
+        <label>密码 <input class="practice-input" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required></label>
+        <div class="lab-actions">
+          <button type="submit" class="study-button" value="login">登录</button>
+          <button type="submit" class="study-button secondary" value="register">创建账号并登录</button>
+        </div>
+      </form>
+    </section>
+    <section id="view" aria-label="实验内容"></section>
+  </main>
+</body>
+</html>

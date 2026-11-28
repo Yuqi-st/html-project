@@ -1,0 +1,9 @@
+/.data/
+/.venv/
+/node_modules/
+/dist/
+__pycache__/
+*.py[cod]
+.env
+models.local.json
+.pytest_cache/

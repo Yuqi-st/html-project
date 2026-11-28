@@ -1,0 +1,22 @@
+{
+  "default": "deepseek",
+  "vision": "deepseek",
+  "connections": {
+    "deepseek": {
+      "provider": "deepseek",
+      "protocol": "chat-completions",
+      "base_url": "https://api.deepseek.com",
+      "model": "deepseek-flash",
+      "secret_env": "DEEPSEEK_API_KEY",
+      "capabilities": ["text", "image", "tools", "json"]
+    },
+    "another-text-model": {
+      "provider": "compatible",
+      "protocol": "chat-completions",
+      "base_url": "https://example.com/v1",
+      "model": "replace-with-your-model",
+      "secret_env": "LAB_SECOND_MODEL_KEY",
+      "capabilities": ["text", "json"]
+    }
+  }
+}

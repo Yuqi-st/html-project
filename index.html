@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="通过分步教程、动手练习和自检学习 Java 实验，随时查询课程资料原文。">
+  <title>实验助手 · Java 实验工作台</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="materials.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="lessons.js" defer></script>
+  <script src="learn.js" defer></script>
+  <script src="evidence-core.js" defer></script>
+  <script src="samples.js" defer></script>
+  <script src="assistant.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 5.5c-3.2-2.3-6.2-2.6-10-1v14c3.8-1.6 6.8-1.3 10 1 3.2-2.3 6.2-2.6 10-1v-14c-3.8-1.6-6.8-1.3-10 1Zm0 0v14"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M8 20h5a9 9 0 1 0-7.5-4L4 21l4-1Z"/><path d="M10 9a2 2 0 1 1 3.2 1.6c-.9.6-1.2 1-1.2 1.9m0 2.7h.01"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5.5L12 13 2 7.5 12 2Zm10 10.5L12 18 2 12.5m20 5L12 23 2 17.5"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-7-7Zm0 0v7h7M8 13h8m-8 4h6"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </svg>
+
+  <div class="shell">
+    <aside class="sidebar" aria-label="应用导航">
+      <div class="brand">
+        <div class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></div>
+        <div><strong>实验学习</strong><span>Java 实验平台</span></div>
+      </div>
+      <nav class="nav" aria-label="页面">
+        <button class="nav-item" id="learn-tab" type="button" aria-current="page" aria-controls="learn-view"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>学习实验</button>
+        <button class="nav-item" id="assistant-tab" type="button" aria-controls="assistant-view"><svg class="icon" aria-hidden="true"><use href="#file"/></svg>实验工作台</button>
+        <button class="nav-item" id="ask-tab" type="button" aria-controls="ask-view"><svg class="icon" aria-hidden="true"><use href="#chat"/></svg>实验问答</button>
+        <button class="nav-item" id="library-tab" type="button" aria-controls="library-view"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg>资料库</button>
+      </nav>
+      <div class="sidebar-materials">
+        <h2>示例资料</h2>
+        <ul id="sidebar-docs"></ul>
+      </div>
+      <div class="sidebar-footer"><svg class="icon" aria-hidden="true"><use href="#search"/></svg>离线学习与资料检索</div>
+    </aside>
+
+    <main id="main" class="workspace">
+      <header class="topbar">
+        <span id="page-label">学习实验</span>
+        <span class="demo-status">演示资料</span>
+      </header>
+      <div class="content">
+        <section id="learn-view" aria-label="实验学习">
+          <div id="course-overview">
+            <section class="hero" aria-labelledby="learn-title">
+              <div class="hero-icon"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></div>
+              <div class="hero-copy">
+                <h1 id="learn-title" tabindex="-1">跟着步骤做实验</h1>
+                <p>配置 Java 环境，动手实现成绩统计，再用样例检查结果。</p>
+              </div>
+              <img class="hero-art" src="hero.webp" alt="" width="620" height="414">
+            </section>
+            <section class="course-list" aria-labelledby="course-title">
+              <div class="course-list-heading">
+                <h2 id="course-title">学习路径</h2>
+                <span id="overall-progress" role="status"></span>
+              </div>
+              <div id="course-cards"></div>
+            </section>
+          </div>
+          <div id="lesson-view" hidden>
+            <button class="text-button" type="button" id="course-back">返回学习路径</button>
+            <div id="lesson-content"></div>
+          </div>
+          <p id="storage-message" class="study-feedback" role="status" hidden>浏览器当前无法保存进度。本次打开期间仍可继续学习。</p>
+        </section>
+
+        <section id="assistant-view" aria-label="实验工作台" hidden>
+          <div id="assistant-content"></div>
+        </section>
+        <div id="ask-view" hidden>
+          <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-icon"><svg class="icon" aria-hidden="true"><use href="#book"/></svg></div>
+            <div class="hero-copy">
+              <h1 id="hero-title">实验指引，随问随查</h1>
+              <p>从课程资料中查找实验要求、环境配置和提交说明。</p>
+            </div>
+            <img class="hero-art" src="hero.webp" alt="" width="620" height="414">
+          </section>
+
+          <div class="question-area">
+            <form id="question-form">
+              <label for="question">输入你的实验问题</label>
+              <div class="input-row">
+                <input id="question" name="question" type="text" maxlength="160" required autocomplete="off" placeholder="例如：实验二要提交哪些文件？">
+                <button class="primary" type="submit">查询</button>
+              </div>
+            </form>
+            <div class="suggestions">
+              <h2>试试这些问题</h2>
+              <div class="chips">
+                <button type="button" class="chip">实验环境需要配置哪些软件？</button>
+                <button type="button" class="chip">实验二要提交哪些文件？</button>
+                <button type="button" class="chip">实验压缩包怎么命名？</button>
+              </div>
+            </div>
+          </div>
+
+          <section class="results" aria-label="查询结果">
+            <div id="result-status" class="visually-hidden" role="status"></div>
+            <div id="empty-state" class="empty-state">
+              <svg class="empty-illustration" viewBox="0 0 150 116" aria-hidden="true">
+                <defs><linearGradient id="paper" x2="0.85" y2="1"><stop stop-color="#d4cbf7"/><stop offset="1" stop-color="#e6dffb"/></linearGradient></defs>
+                <path fill="#b8abf1" d="M10 38c18-7 37-4 53 8 16-12 36-15 54-8v62c-18-5-37-2-54 7-17-9-35-12-53-7a4 4 0 0 1-5-4V44a7 7 0 0 1 5-6Z"/>
+                <path fill="url(#paper)" d="M11 31c19-6 37-3 52 9 15-12 33-15 52-9v61c-19-5-37-2-52 8-15-10-33-13-52-8Z"/>
+                <path stroke="#f8f6ff" stroke-width="1.5" d="M63 40v60"/>
+                <path stroke="#ad9afa" stroke-width="4" stroke-linecap="round" d="M113 16V7m11 12 6-7m0 17 9-2"/>
+                <circle cx="108" cy="84" r="18" fill="#f9f7ff" stroke="#7f66df" stroke-width="4"/>
+                <path d="m122 97 12 12" stroke="#7f66df" stroke-width="6" stroke-linecap="round"/>
+              </svg>
+              <p>回答和引用会显示在这里。</p>
+            </div>
+            <div id="result-content" hidden></div>
+          </section>
+        </div>
+
+        <section id="library-view" class="library" hidden aria-labelledby="library-title">
+          <h1 id="library-title">资料库</h1>
+          <p>这里收录了 3 份用于演示的课程资料。</p>
+          <div id="library-docs" class="library-docs"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

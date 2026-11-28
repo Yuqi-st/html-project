@@ -1,0 +1,158 @@
+{
+  "slug": "java-grades",
+  "version": 3,
+  "title": "学生成绩统计",
+  "course": "Java 程序设计",
+  "goal": "用 Java 统计成绩人数、平均分和最高分，验证空输入、非法成绩与小数结果，并保留可追溯的运行记录。",
+  "accepted_evidence": ["report", "log", "image"],
+  "learning_objectives": [
+    {
+      "id": "decimal", "title": "平均分与浮点除法",
+      "description": "求平均分时使用浮点除法，并保留结果精度。",
+      "case_ids": ["decimal"], "sources": [{"role": "guide", "section": "实现步骤"}],
+      "self_test": {
+        "prompt": "输入 60 和 97，平均分是多少？为什么整数除法会出错？",
+        "numeric_answer": "78.5",
+        "explanation_terms": [["整数", "int"], ["截断", "小数"], ["浮点", "double", "1.0"]]
+      }
+    },
+    {
+      "id": "empty", "title": "空输入与除零保护",
+      "description": "没有成绩时提前结束，避免人数为零时计算平均分。",
+      "case_ids": ["empty"], "sources": [{"role": "rubric", "section": "空输入"}],
+      "self_test": {
+        "prompt": "一行只有空格时应该怎样处理？请解释原因。",
+        "answer_terms": [["结束", "不计算", "无结果"]],
+        "explanation_terms": [["人数为0", "人数为零", "除以0", "除零", "分母为0"]]
+      }
+    },
+    {
+      "id": "practice", "title": "用证据回顾一次实验操作",
+      "description": "记录同一次运行的命令、输入、实际观察和下一步检查。",
+      "step_ids": ["task", "implement", "verify", "submit"],
+      "sources": [{"role": "template", "section": "测试结果"}],
+      "self_test": {
+        "prompt": "如果同学只给你一个实际输出，你还需要什么才能复现？",
+        "answer_terms": [["输入", "操作"], ["命令", "步骤", "环境"]],
+        "explanation_terms": [["复现", "同一次", "重跑"]]
+      }
+    },
+    {
+      "id": "input-validation", "title": "成绩边界与输入验证",
+      "description": "区分允许的边界值和超范围成绩，并覆盖普通输入。",
+      "case_ids": ["normal", "boundary", "illegal"],
+      "sources": [{"role": "guide", "section": "输入与输出"}],
+      "self_test": {
+        "prompt": "把 0、100、101 分别作为单个输入，哪些可以统计？为什么？",
+        "answer_terms": [["0"], ["100"], ["101"], ["拒绝", "不接受", "超范围", "非法"]],
+        "explanation_terms": [["0到100", "0至100", "0-100"], ["整数"]]
+      }
+    }
+  ],
+  "requirements": [
+    {
+      "keywords": ["要交", "交什么", "提交材料", "提交文件"],
+      "sources": [{
+        "role": "template", "section": "问题与复测",
+        "value": "提交源代码、报告与运行截图。"
+      }]
+    }
+  ],
+  "steps": [
+    {
+      "id": "task",
+      "title": "理解任务",
+      "instruction": "确定输入是一行 0 到 100 的整数成绩，以及人数、平均分和最高分三个输出。",
+      "check": "用 80、90、100 手算平均分，并说明空输入的处理方式。",
+      "source": "guide"
+    },
+    {
+      "id": "implement",
+      "title": "实现统计逻辑",
+      "instruction": "遍历输入并更新总分、人数和最高分，人数为 0 时提前结束。",
+      "check": "输入 60 95，预期平均分为 77.50。",
+      "source": "guide"
+    },
+    {
+      "id": "verify",
+      "title": "验收与复测",
+      "instruction": "运行本机 Java 验收脚本，将生成的 JSON 导入工作台。",
+      "check": "核对五项必测用例的输入、实际输出和预期。",
+      "source": "rubric"
+    },
+    {
+      "id": "submit",
+      "title": "整理报告",
+      "instruction": "整理源代码、报告和运行截图。",
+      "check": "报告包含输入、预期输出、实际输出以及修复说明。",
+      "source": "template"
+    }
+  ],
+  "cases": [
+    {
+      "id": "normal",
+      "name": "普通样例",
+      "input": "80 90 100",
+      "kind": "stats",
+      "expect": {
+        "count": 3,
+        "average": 90,
+        "max": 100
+      },
+      "expected": "人数 3 · 平均分 90.00 · 最高分 100"
+    },
+    {
+      "id": "boundary",
+      "name": "边界样例",
+      "input": "0 100",
+      "kind": "stats",
+      "expect": {
+        "count": 2,
+        "average": 50,
+        "max": 100
+      },
+      "expected": "人数 2 · 平均分 50.00 · 最高分 100"
+    },
+    {
+      "id": "empty",
+      "name": "空输入",
+      "input": "",
+      "kind": "empty",
+      "expected": "没有成绩可统计。"
+    },
+    {
+      "id": "illegal",
+      "name": "非法输入",
+      "input": "80 120",
+      "kind": "invalid",
+      "expected": "请输入 0 到 100 的整数成绩。"
+    },
+    {
+      "id": "decimal",
+      "name": "小数平均分",
+      "input": "60 95",
+      "kind": "stats",
+      "decimal": true,
+      "expect": {
+        "count": 2,
+        "average": 77.5,
+        "max": 95
+      },
+      "expected": "人数 2 · 平均分 77.50 · 最高分 95"
+    }
+  ],
+  "documents": [
+    {
+      "role": "guide",
+      "path": "实验指导书.md"
+    },
+    {
+      "role": "template",
+      "path": "实验报告模板.md"
+    },
+    {
+      "role": "rubric",
+      "path": "验收要求.md"
+    }
+  ]
+}
